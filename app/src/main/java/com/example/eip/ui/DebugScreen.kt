@@ -1,6 +1,12 @@
-// v1.3.0 | 2026-09-01 | HOME 移至進階組；選單移除 Gemini
+// v1.5.0 | 2026-12-02 | 新增 Tail Eraser 的 app 適用表
 //
 // changelog:
+//   v1.5.0 | 2026-12-02 | ERASER 面板加上「這台平板」的適用結果摘要，點進去是
+//                         完整的 app × 平板表（新面板 ERASER_APPS），SETTINGS
+//                         的 Support & Guides 也放一個入口。資料在
+//                         data/EraserAppSupport.kt，與畫面分開。
+//                         版號跳過 v1.4.0：那個號已被 feature/flip-keyboard
+//                         佔用，兩邊各自開發，避免日後合併撞號。
 //   v1.3.0 | 2026-09-01 | HOME 從 Universal 移到 Advanced；Gemini 不再提供選擇。
 //                         Gemini 仍保留在 Function.mapping 中——若筆上早已設定
 //                         Gemini，畫面要能正確顯示名稱，不能變成 "No Function"。
@@ -64,6 +70,7 @@ import com.example.eip.ble.BleProtocol
 import com.example.eip.ble.BluetoothViewModel
 import com.example.eip.ble.DeviceConnectionState
 import com.example.eip.ble.LogType
+import com.example.eip.data.EraserAppSupport
 import com.example.eip.ui.components.DrawingTestBoard
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -75,8 +82,9 @@ val EiP_Orange = Color(0xFFFF9800)
 val Bg_Gray = Color(0xFFF9F9FB)
 val Text_Black = Color(0xFF1C1C1E)
 val Text_LightGray = Color(0xFFAEAEB2)
+val EiP_Green = Color(0xFF34A853)
 
-enum class DetailPanel { NONE, ERASER, MAPPING, SIGNAL, SETTINGS }
+enum class DetailPanel { NONE, ERASER, MAPPING, SIGNAL, SETTINGS, ERASER_APPS }
 
 // 第一次連上筆時顯示的教學導覽。圖片檔名對應 res/drawable 下的 tutorial_*，
 // 文案(title / subtitle)直接改這裡的字串。
@@ -183,6 +191,7 @@ fun DebugScreen(viewModel: BluetoothViewModel) {
                             debugClickCount = debugClickCount,
                             onDebugClick = { debugClickCount++ },
                             onShowTutorial = { showTutorial = true },
+                            onOpenPanel = { activePanel = it },
                             onDismiss = { activePanel = DetailPanel.NONE }
                         )
                     }
@@ -382,6 +391,7 @@ fun DetailPanelContent(
     debugClickCount: Int,
     onDebugClick: () -> Unit,
     onShowTutorial: () -> Unit,
+    onOpenPanel: (DetailPanel) -> Unit,
     onDismiss: () -> Unit
 ) {
     val usiSettings by viewModel.usiSettings.collectAsState()
@@ -396,7 +406,7 @@ fun DetailPanelContent(
 
     Column(modifier = Modifier.fillMaxSize()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(text = when(panel) { DetailPanel.ERASER -> "Tail Button Action"; DetailPanel.SIGNAL -> "Tip Signal Adjustment"; DetailPanel.SETTINGS -> "Support & Settings"; DetailPanel.MAPPING -> { val btn = if (targetKeyCode in 1..3) "Top Button" else "Bottom Button"; val type = when(targetKeyCode % 3) { 1 -> "Single Click"; 2 -> "Double Click"; else -> "Triple Click" }; "$btn $type" }; else -> "" }, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Text_Black, modifier = Modifier.weight(1f))
+            Text(text = when(panel) { DetailPanel.ERASER -> "Tail Button Action"; DetailPanel.ERASER_APPS -> "Tail Eraser App Support"; DetailPanel.SIGNAL -> "Tip Signal Adjustment"; DetailPanel.SETTINGS -> "Support & Settings"; DetailPanel.MAPPING -> { val btn = if (targetKeyCode in 1..3) "Top Button" else "Bottom Button"; val type = when(targetKeyCode % 3) { 1 -> "Single Click"; 2 -> "Double Click"; else -> "Triple Click" }; "$btn $type" }; else -> "" }, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Text_Black, modifier = Modifier.weight(1f))
             IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, null) }
         }
         Spacer(modifier = Modifier.height(16.dp))
@@ -407,8 +417,10 @@ fun DetailPanelContent(
             DetailPanel.ERASER -> {
                 val isEraserOn = usiSettings[BleProtocol.Pencil.CMD_TAIL_USI_QUERY] ?: true
                 DetailItemCard { Row(verticalAlignment = Alignment.CenterVertically) { Column(modifier = Modifier.weight(1f)) { Text("Tail Eraser Sensor", fontWeight = FontWeight.Bold, fontSize = 15.sp); Text("Once enabled, flip the pen and hold the tail button to erase in supported apps.", fontSize = 12.sp, color = Text_LightGray) }; Switch(checked = isEraserOn, onCheckedChange = { viewModel.setUsiSwitch(BleProtocol.Pencil.CMD_TAIL_USI_SET, it) }, colors = SwitchDefaults.colors(checkedTrackColor = EiP_Orange)) } }
+                Spacer(modifier = Modifier.height(12.dp)); EraserSupportSummaryCard { onOpenPanel(DetailPanel.ERASER_APPS) }
                 Spacer(modifier = Modifier.height(20.dp)); Box(modifier = Modifier.weight(1f)) { DrawingTestBoard() }
             }
+            DetailPanel.ERASER_APPS -> { EraserAppSupportPanel() }
             DetailPanel.SIGNAL -> {
                 Row { Text("Signal Strength", fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)); Text("Level ${signalLevel + 1}", color = EiP_Orange, fontWeight = FontWeight.Bold) }
                 Slider(value = (signalLevel + 1).toFloat(), onValueChange = { viewModel.setSignalLevel(it.roundToInt()) }, valueRange = 1f..5f, steps = 3, colors = SliderDefaults.colors(thumbColor = EiP_Orange, activeTrackColor = EiP_Orange))
@@ -423,6 +435,13 @@ fun DetailPanelContent(
                 DetailItemCard(onClick = { onShowTutorial() }) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Tutorial", fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                        Icon(Icons.Default.KeyboardArrowRight, null, tint = Text_LightGray)
+                    }
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+                DetailItemCard(onClick = { onOpenPanel(DetailPanel.ERASER_APPS) }) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Tail Eraser App Support", fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))
                         Icon(Icons.Default.KeyboardArrowRight, null, tint = Text_LightGray)
                     }
                 }
@@ -508,6 +527,90 @@ fun DetailPanelContent(
 @Composable
 fun DetailItemCard(onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     Card(modifier = Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable { onClick() } else Modifier), colors = CardDefaults.cardColors(containerColor = Color(0xFFF2F2F7).copy(alpha = 0.7f)), shape = RoundedCornerShape(12.dp)) { Column(modifier = Modifier.padding(16.dp)) { content() } }
+}
+
+/**
+ * ERASER 面板裡的摘要：只顯示「目前這台平板」那一欄，4 列就放得下。
+ * 完整矩陣不內嵌——面板只有 320dp（直向）／480dp（橫向）寬，排不開 4 欄以上。
+ */
+@Composable
+fun EraserSupportSummaryCard(onClick: () -> Unit) {
+    val device = remember { EraserAppSupport.currentDevice() }
+    DetailItemCard(onClick = onClick) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Tail Eraser App Support", fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))
+            Icon(Icons.Default.KeyboardArrowRight, null, tint = Text_LightGray)
+        }
+        if (device == null) {
+            Text(
+                "This tablet hasn't been tested yet. Tap to see the ${EraserAppSupport.devices.size} tablets we have tested.",
+                fontSize = 12.sp, color = Text_LightGray, lineHeight = 17.sp
+            )
+        } else {
+            Text("On this ${device.name}", fontSize = 12.sp, color = Text_LightGray)
+            Spacer(modifier = Modifier.height(8.dp))
+            device.results.forEach { result ->
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 2.dp)) {
+                    Text(result.app, fontSize = 12.sp, color = Text_Black, modifier = Modifier.weight(1f))
+                    Text(
+                        result.status.label, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                        color = if (result.status == EraserAppSupport.Status.WORKS) EiP_Green else Text_LightGray
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** 完整的 app × 平板表。目前這台排在最前面並標記出來。 */
+@Composable
+fun EraserAppSupportPanel() {
+    val current = remember { EraserAppSupport.currentDevice() }
+    val ordered = remember(current) {
+        if (current == null) EraserAppSupport.devices
+        else listOf(current) + EraserAppSupport.devices.filter { it !== current }
+    }
+    Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+        Text(
+            "Tail Eraser only works in apps that support USI erase. If an app is listed as not supported, that is the app \u2014 not your pencil.",
+            fontSize = 12.sp, color = Text_LightGray, lineHeight = 17.sp
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            "These are our own test results. Tablets we have not tested are not listed here.",
+            fontSize = 12.sp, color = Text_LightGray, lineHeight = 17.sp
+        )
+        if (current == null) {
+            Spacer(modifier = Modifier.height(16.dp))
+            DetailItemCard {
+                Text(
+                    "This tablet is not in the list yet, so we have no results for it.",
+                    fontSize = 12.sp, color = Text_LightGray, lineHeight = 17.sp
+                )
+            }
+        }
+        ordered.forEach { device ->
+            Spacer(modifier = Modifier.height(24.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(device.name, fontSize = 13.sp, color = Text_LightGray, modifier = Modifier.weight(1f))
+                if (device === current) Text("This tablet", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = EiP_Orange)
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            DetailItemCard {
+                device.results.forEachIndexed { index, result ->
+                    if (index > 0) Spacer(modifier = Modifier.height(12.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(result.app, fontSize = 14.sp, color = Text_Black, modifier = Modifier.weight(1f))
+                        Text(
+                            result.status.label, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                            color = if (result.status == EraserAppSupport.Status.WORKS) EiP_Green else Text_LightGray
+                        )
+                    }
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(32.dp))
+    }
 }
 
 @Composable
