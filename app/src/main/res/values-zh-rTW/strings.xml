@@ -74,4 +74,13 @@
     <string name="flip_tutorial_page5_title">設定休眠時間</string>
     <string name="flip_tutorial_page5_description">拖曳滑桿，1–15 分鐘無操作自動休眠\n按任意鍵即喚醒\n三台裝置共用此設定</string>
     <string name="flip_language_system">跟隨系統</string>
+    <string name="flip_language">語言</string>
+
+    <!-- 使用說明入口（右上角書本圖示）與產品選單 -->
+    <string name="manual_open">使用說明</string>
+    <string name="manual_title">使用說明</string>
+    <string name="manual_subtitle">選擇產品以查看說明</string>
+    <string name="manual_kind_pencil">觸控筆</string>
+    <string name="manual_kind_keyboard">鍵盤</string>
+    <string name="manual_close">關閉</string>
 </resources>

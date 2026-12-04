@@ -1,6 +1,7 @@
 // v1.2.0 | 2026-11-27 | 系統／鍵碼不符的橘色提醒、⚠︎ 標記、頁首「?」重看教學
 //
 // changelog:
+//   v1.3.0 | 2026-12-04 | 頁首「?」改為書本（使用說明入口，見 ManualPicker.kt）。
 //   v1.2.1 | 2026-11-27 | 頁首加語言切換（跟隨系統／繁中／英／日），用 AppCompat 的 per-app locale。
 //   v1.2.0 | 2026-11-27 | 槽位系統不是 Android（Samsung 裝置亦接受 Samsung）時卡片頂端顯示橘色提醒
 //                         並可一鍵改為目標系統；系統正確但某顆鍵屬於別的系統時功能名加 ⚠︎、
@@ -55,6 +56,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.booleanResource
 import androidx.compose.ui.res.painterResource
@@ -229,7 +231,7 @@ private typealias PendingPlatforms = SnapshotStateMap<Int, String>
 private fun pendingKey(mode: FlipMode, keyIndex: Int): Int = mode.index * 3 + keyIndex
 
 @Composable
-fun FlipKeyboardScreen(device: BleDevice, viewModel: BluetoothViewModel, onShowTutorial: () -> Unit = {}) {
+fun FlipKeyboardScreen(device: BleDevice, viewModel: BluetoothViewModel, onShowManual: () -> Unit = {}) {
     val flip = viewModel.flip
     val state by flip.state.collectAsState()
     val chinese = booleanResource(R.bool.flip_use_chinese_names)
@@ -301,8 +303,8 @@ fun FlipKeyboardScreen(device: BleDevice, viewModel: BluetoothViewModel, onShowT
                     Box(modifier = Modifier.weight(1f)) { TopHeader(device, viewModel, title = device.name) }
                     FlipLanguageButton()
                     Spacer(Modifier.width(10.dp))
-                    // 「?」隨時可重看首次使用教學。
-                    FlipHelpButton(onClick = onShowTutorial)
+                    // 書本：使用說明入口（產品選單），隨時可重看教學。
+                    ManualButton(onClick = onShowManual)
                 }
             }
 
@@ -351,7 +353,9 @@ fun FlipKeyboardScreen(device: BleDevice, viewModel: BluetoothViewModel, onShowT
 
 // --- 語言切換 ---
 // 與 iOS 版一樣可在 App 內切換。Android 13 以上會寫進系統的「應用程式語言」設定（兩邊同步），
-// 12 以下由 AppCompat 自行保存。選了之後 Activity 會重建、整個畫面換語言。
+// 12 以下由 AppCompat 自行保存。
+// Manifest 的 configChanges 含 locale，所以切換時 Activity 不會重建（不閃一下），
+// 由 Compose 隨 LocalConfiguration 變更重組換字。
 
 /** 可選語言：語言標籤 → 以該語言自身書寫的名稱（不隨目前語言翻譯，才找得到自己的語言）。 */
 private val FLIP_LANGUAGES = listOf("zh-TW" to "繁體中文", "en" to "English", "ja" to "日本語")
@@ -363,12 +367,14 @@ private fun currentAppLanguage(): String? {
     return FLIP_LANGUAGES.firstOrNull { tag.startsWith(it.first.substringBefore('-')) }?.first ?: tag
 }
 
-/** 頁首的語言膠囊：顯示目前語言，點開選單切換。 */
+/** 頁首的語言膠囊：固定寫「語言」，點開選單才看目前勾選的是哪一個。 */
 @Composable
 private fun FlipLanguageButton() {
     var menuOpen by remember { mutableStateOf(false) }
-    val current = remember { currentAppLanguage() }
-    val label = FLIP_LANGUAGES.firstOrNull { it.first == current }?.second ?: stringResource(R.string.flip_language_system)
+    // 語言變更不重建 Activity，所以每次重組都重新讀，勾選才會跟著動。
+    val configuration = LocalConfiguration.current
+    val current = remember(configuration) { currentAppLanguage() }
+    val label = stringResource(R.string.flip_language)
     Box {
         Row(
             modifier = Modifier
@@ -394,21 +400,6 @@ private fun FlipLanguageButton() {
                 }
             }
         }
-    }
-}
-
-/** 頁首右側的「?」圓形按鈕，點了重看教學。 */
-@Composable
-private fun FlipHelpButton(onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .size(34.dp)
-            .clip(CircleShape)
-            .border(1.5.dp, EiP_Orange, CircleShape)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Text("?", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = EiP_Orange, textAlign = TextAlign.Center)
     }
 }
 

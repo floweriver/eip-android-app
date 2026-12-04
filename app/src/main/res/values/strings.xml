@@ -105,4 +105,13 @@
     <string name="flip_tutorial_page5_title">Set the Sleep Timer</string>
     <string name="flip_tutorial_page5_description">Drag the slider: sleep after 1–15 minutes idle\nPress any key to wake\nShared by all three devices</string>
     <string name="flip_language_system">System default</string>
+    <string name="flip_language">Language</string>
+
+    <!-- 使用說明入口（右上角書本圖示）與產品選單 -->
+    <string name="manual_open">User guide</string>
+    <string name="manual_title">User Guide</string>
+    <string name="manual_subtitle">Choose a product to view its guide</string>
+    <string name="manual_kind_pencil">Stylus</string>
+    <string name="manual_kind_keyboard">Keyboard</string>
+    <string name="manual_close">Close</string>
 </resources>

@@ -74,4 +74,13 @@
     <string name="flip_tutorial_page5_title">スリープ時間を設定</string>
     <string name="flip_tutorial_page5_description">スライダーで 1〜15 分の無操作後にスリープ\n任意のキーで復帰\n3 台のデバイスで共通</string>
     <string name="flip_language_system">システムに従う</string>
+    <string name="flip_language">言語</string>
+
+    <!-- 使用說明入口與產品選單 -->
+    <string name="manual_open">取扱説明</string>
+    <string name="manual_title">取扱説明</string>
+    <string name="manual_subtitle">製品を選んで説明を見る</string>
+    <string name="manual_kind_pencil">スタイラスペン</string>
+    <string name="manual_kind_keyboard">キーボード</string>
+    <string name="manual_close">閉じる</string>
 </resources>

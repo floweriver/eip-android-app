@@ -117,6 +117,8 @@ fun DebugScreen(viewModel: BluetoothViewModel) {
     val context = LocalContext.current
     var showTutorial by rememberSaveable { mutableStateOf(false) }
     var showFlipTutorial by rememberSaveable { mutableStateOf(false) }
+    // 右上角書本：使用說明的產品選單，任何畫面都能打開
+    var showManualPicker by rememberSaveable { mutableStateOf(false) }
     // 第一次成功連上(且沒看過教學)時，跳出彈窗教學；筆與 Flip 鍵盤各有一份、各看一次
     LaunchedEffect(activeDevice?.id) {
         if (activeDevice == null) return@LaunchedEffect
@@ -139,7 +141,7 @@ fun DebugScreen(viewModel: BluetoothViewModel) {
         if (activeDevice == null) {
             DeviceScannerOverlay(discoveredDevices, viewModel)
         } else if (activeDevice.isFlipKeyboard) {
-            FlipKeyboardScreen(activeDevice, viewModel, onShowTutorial = { showFlipTutorial = true })
+            FlipKeyboardScreen(activeDevice, viewModel, onShowManual = { showManualPicker = true })
         } else {
             val isPanelOpen = activePanel != DetailPanel.NONE
             val panelWidth = if (isLandscape) 480.dp else 320.dp
@@ -202,6 +204,27 @@ fun DebugScreen(viewModel: BluetoothViewModel) {
             Box(modifier = Modifier.padding(start = 24.dp, top = 24.dp)) {
                 TopHeader(activeDevice, viewModel)
             }
+        }
+
+        // 配對畫面與筆的畫面：書本放在右上角（Flip 畫面的書本在它自己的頁首裡）
+        if (activeDevice == null || !activeDevice.isFlipKeyboard) {
+            ManualButton(
+                onClick = { showManualPicker = true },
+                modifier = Modifier.align(Alignment.TopEnd).padding(24.dp)
+            )
+        }
+
+        if (showManualPicker) {
+            ManualPickerDialog(
+                onPick = { product ->
+                    showManualPicker = false
+                    when (product) {
+                        ManualProduct.PENCIL -> showTutorial = true
+                        ManualProduct.FLIP_KEYBOARD -> showFlipTutorial = true
+                    }
+                },
+                onDismiss = { showManualPicker = false }
+            )
         }
 
         // 彈窗式教學（疊在最上層）
