@@ -1,6 +1,9 @@
-// v1.3.0 | 2026-09-01 | HOME 移至進階組；選單移除 Gemini
+// v1.4.0 | 2026-10-01 | 連上 eiP Flip Keyboard 時改顯示鍵盤設定畫面
 //
 // changelog:
+//   v1.5.0 | 2026-12-04 | 配對頁改為 PairingScreen（配對引導卡、放大的使用說明按鈕）；舊的 DeviceScannerOverlay 移除。
+//   v1.4.0 | 2026-10-01 | 依連線裝置類型分流：Flip 鍵盤走 FlipKeyboardScreen，
+//                         且不跳筆的教學。TopHeader 標題改為可傳入，預設值不變。
 //   v1.3.0 | 2026-09-01 | HOME 從 Universal 移到 Advanced；Gemini 不再提供選擇。
 //                         Gemini 仍保留在 Function.mapping 中——若筆上早已設定
 //                         Gemini，畫面要能正確顯示名稱，不能變成 "No Function"。
@@ -49,6 +52,7 @@ import androidx.compose.ui.layout.*
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.booleanResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.AnnotatedString
@@ -114,9 +118,20 @@ fun DebugScreen(viewModel: BluetoothViewModel) {
     val activeDevice = discoveredDevices.firstOrNull { it.connectionState == DeviceConnectionState.READY }
     val context = LocalContext.current
     var showTutorial by rememberSaveable { mutableStateOf(false) }
-    // 第一次成功連上筆(且沒看過教學)時，跳出彈窗教學
+    var showFlipTutorial by rememberSaveable { mutableStateOf(false) }
+    // 右上角書本：使用說明的產品選單，任何畫面都能打開。
+    // 該語言未販售觸控筆時（manual_show_pencil = false，目前為繁中）不出選單，直接開 FlipStand 說明書。
+    var showManualPicker by rememberSaveable { mutableStateOf(false) }
+    val manualShowsPencil = booleanResource(R.bool.manual_show_pencil)
+    val openManual: () -> Unit = { if (manualShowsPencil) showManualPicker = true else showFlipTutorial = true }
+    // 第一次成功連上(且沒看過教學)時，跳出彈窗教學；筆與 Flip 鍵盤各有一份、各看一次
     LaunchedEffect(activeDevice?.id) {
-        if (activeDevice != null && !hasSeenTutorial(context)) showTutorial = true
+        if (activeDevice == null) return@LaunchedEffect
+        if (activeDevice.isFlipKeyboard) {
+            if (!hasSeenFlipTutorial(context)) showFlipTutorial = true
+        } else if (!hasSeenTutorial(context)) {
+            showTutorial = true
+        }
     }
     var activePanel by remember { mutableStateOf(DetailPanel.NONE) }
     var targetKeyCode by remember { mutableStateOf(BleProtocol.Pencil.KeyCode.TOP_SINGLE) }
@@ -129,7 +144,9 @@ fun DebugScreen(viewModel: BluetoothViewModel) {
 
     Box(modifier = Modifier.fillMaxSize().background(Bg_Gray)) {
         if (activeDevice == null) {
-            DeviceScannerOverlay(discoveredDevices, viewModel)
+            PairingScreen(discoveredDevices, viewModel, onShowManual = openManual)
+        } else if (activeDevice.isFlipKeyboard) {
+            FlipKeyboardScreen(activeDevice, viewModel, onShowManual = openManual)
         } else {
             val isPanelOpen = activePanel != DetailPanel.NONE
             val panelWidth = if (isLandscape) 480.dp else 320.dp
@@ -194,6 +211,27 @@ fun DebugScreen(viewModel: BluetoothViewModel) {
             }
         }
 
+        // 筆的畫面：書本放在右上角（配對頁有自己的大按鈕，Flip 畫面的書本在它自己的頁首裡）
+        if (activeDevice != null && !activeDevice.isFlipKeyboard) {
+            ManualButton(
+                onClick = openManual,
+                modifier = Modifier.align(Alignment.TopEnd).padding(24.dp)
+            )
+        }
+
+        if (showManualPicker) {
+            ManualPickerDialog(
+                onPick = { product ->
+                    showManualPicker = false
+                    when (product) {
+                        ManualProduct.PENCIL -> showTutorial = true
+                        ManualProduct.FLIP_KEYBOARD -> showFlipTutorial = true
+                    }
+                },
+                onDismiss = { showManualPicker = false }
+            )
+        }
+
         // 彈窗式教學（疊在最上層）
         if (showTutorial) {
             TutorialOverlay(tutorialPages) {
@@ -201,11 +239,18 @@ fun DebugScreen(viewModel: BluetoothViewModel) {
                 showTutorial = false
             }
         }
+        // Flip 鍵盤的教學：略過或看完都算看過，之後只能從頁首「?」重看
+        if (showFlipTutorial) {
+            FlipTutorialOverlay {
+                markFlipTutorialSeen(context)
+                showFlipTutorial = false
+            }
+        }
     }
 }
 
 @Composable
-fun TopHeader(device: BleDevice, viewModel: BluetoothViewModel) {
+fun TopHeader(device: BleDevice, viewModel: BluetoothViewModel, title: String = "USI 2.0 Ultra") {
     val batteryLevel by viewModel.batteryLevel.collectAsState()
     val devices by viewModel.discoveredDevices.collectAsState()
     var menuOpen by remember { mutableStateOf(false) }
@@ -219,7 +264,7 @@ fun TopHeader(device: BleDevice, viewModel: BluetoothViewModel) {
                     indication = null
                 ) { menuOpen = true }
             ) {
-                Text("USI 2.0 Ultra", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Text_Black)
+                Text(title, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Text_Black)
                 Icon(Icons.Default.KeyboardArrowDown, null, modifier = Modifier.padding(start = 2.dp).size(16.dp))
             }
             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
@@ -508,131 +553,4 @@ fun DetailPanelContent(
 @Composable
 fun DetailItemCard(onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     Card(modifier = Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable { onClick() } else Modifier), colors = CardDefaults.cardColors(containerColor = Color(0xFFF2F2F7).copy(alpha = 0.7f)), shape = RoundedCornerShape(12.dp)) { Column(modifier = Modifier.padding(16.dp)) { content() } }
-}
-
-@Composable
-fun DeviceScannerOverlay(devices: List<BleDevice>, viewModel: BluetoothViewModel) {
-    val context = LocalContext.current
-    val isEmpty = devices.isEmpty()
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 40.dp, vertical = 60.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Image(
-            painter = painterResource(id = R.drawable.bluetoothlogo),
-            contentDescription = null,
-            modifier = Modifier.size(80.dp)
-        )
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        Text(
-            text = if (isEmpty) "Pair your eiP Pencil" else "Connect your eiP Pencil",
-            fontSize = 22.sp,
-            fontWeight = FontWeight.ExtraBold,
-            color = Text_Black,
-            textAlign = TextAlign.Center
-        )
-        
-        Spacer(modifier = Modifier.height(12.dp))
-        
-        Text(
-            text = if (isEmpty) 
-                "We couldn't find your pencil nearby.\nPlease go to Bluetooth Settings to pair it first." 
-                else "Pencil detected.\nPlease turn on your pencil and keep it near this tablet.",
-            fontSize = 14.sp,
-            color = Text_LightGray,
-            textAlign = TextAlign.Center,
-            lineHeight = 20.sp
-        )
-
-        Spacer(modifier = Modifier.height(40.dp))
-
-        // 使用一個帶有最大寬度限制且置中的容器來包裹清單和按鈕
-        Column(
-            modifier = Modifier
-                .widthIn(max = 360.dp)
-                .fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            if (!isEmpty) {
-                LazyColumn(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    items(devices) { device ->
-                        val isConnecting = device.connectionState == DeviceConnectionState.CONNECTING
-                        val isNearby = device.isNearby
-                        val canConnect = isNearby && !isConnecting
-
-                        Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable(enabled = canConnect) { viewModel.connect(device) },
-                            shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color.White),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = device.name,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 16.sp,
-                                    modifier = Modifier.weight(1f),
-                                    color = if (isNearby) Text_Black else Text_LightGray
-                                )
-                                Text(
-                                    text = when {
-                                        isConnecting -> "Connecting..."
-                                        !isNearby -> "Offline"
-                                        else -> "Connect"
-                                    },
-                                    color = if (canConnect) EiP_Orange else Text_LightGray,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 14.sp
-                                )
-                            }
-                        }
-                    }
-                }
-                Spacer(modifier = Modifier.height(32.dp))
-            }
-
-            OutlinedButton(
-                onClick = {
-                    val intent = Intent(Settings.ACTION_BLUETOOTH_SETTINGS)
-                    context.startActivity(intent)
-                },
-                modifier = Modifier
-                    .height(48.dp)
-                    .fillMaxWidth(),
-                border = BorderStroke(1.5.dp, if (isEmpty) EiP_Orange else Color.LightGray.copy(alpha = 0.5f)),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    contentColor = if (isEmpty) EiP_Orange else Text_LightGray
-                ),
-                shape = RoundedCornerShape(24.dp)
-            ) {
-                Icon(Icons.Default.Settings, null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Bluetooth Settings", fontWeight = FontWeight.Bold)
-            }
-        }
-        
-        if (!isEmpty) {
-            Spacer(modifier = Modifier.height(16.dp))
-            Text(
-                "Not seeing your device? Check system settings.",
-                fontSize = 12.sp,
-                color = Text_LightGray.copy(alpha = 0.7f)
-            )
-        }
-    }
 }
