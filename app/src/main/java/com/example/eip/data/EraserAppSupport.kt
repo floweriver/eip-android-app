@@ -94,12 +94,17 @@ object EraserAppSupport {
         )
     )
 
+    /** Public list: only devices with at least one verified working app. */
+    val publicDevices: List<Device> = devices.filter { device ->
+        device.results.any { it.status == Status.WORKS }
+    }
+
     /** 目前這台平板在表中的那一列；不在表中（或識別字還沒補）回傳 null。 */
     fun currentDevice(): Device? {
         val haystack = listOf(Build.DEVICE, Build.MODEL, Build.PRODUCT)
             .joinToString(" ") { it ?: "" }
             .lowercase()
-        return devices.firstOrNull { device ->
+        return publicDevices.firstOrNull { device ->
             device.identifiers.any { it.isNotEmpty() && haystack.contains(it) }
         }
     }

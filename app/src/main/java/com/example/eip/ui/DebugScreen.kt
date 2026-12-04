@@ -71,6 +71,7 @@ import com.example.eip.ble.BluetoothViewModel
 import com.example.eip.ble.DeviceConnectionState
 import com.example.eip.ble.LogType
 import com.example.eip.data.EraserAppSupport
+import com.example.eip.data.EraserReport
 import com.example.eip.ui.components.DrawingTestBoard
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -543,7 +544,7 @@ fun EraserSupportSummaryCard(onClick: () -> Unit) {
         }
         if (device == null) {
             Text(
-                "This tablet hasn't been tested yet. Tap to see the ${EraserAppSupport.devices.size} tablets we have tested.",
+                "No published compatibility results for this tablet. Tap to see supported tablets or report your result.",
                 fontSize = 12.sp, color = Text_LightGray, lineHeight = 17.sp
             )
         } else {
@@ -567,8 +568,8 @@ fun EraserSupportSummaryCard(onClick: () -> Unit) {
 fun EraserAppSupportPanel() {
     val current = remember { EraserAppSupport.currentDevice() }
     val ordered = remember(current) {
-        if (current == null) EraserAppSupport.devices
-        else listOf(current) + EraserAppSupport.devices.filter { it !== current }
+        if (current == null) EraserAppSupport.publicDevices
+        else listOf(current) + EraserAppSupport.publicDevices.filter { it !== current }
     }
     Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
         Text(
@@ -577,14 +578,14 @@ fun EraserAppSupportPanel() {
         )
         Spacer(modifier = Modifier.height(6.dp))
         Text(
-            "These are our own test results. Tablets we have not tested are not listed here.",
+            "Only tablets with at least one verified working app are shown. If yours is not listed, you can report your result below.",
             fontSize = 12.sp, color = Text_LightGray, lineHeight = 17.sp
         )
         if (current == null) {
             Spacer(modifier = Modifier.height(16.dp))
             DetailItemCard {
                 Text(
-                    "This tablet is not in the list yet, so we have no results for it.",
+                    "This tablet is not in the public list. You can report your result below.",
                     fontSize = 12.sp, color = Text_LightGray, lineHeight = 17.sp
                 )
             }
@@ -609,7 +610,108 @@ fun EraserAppSupportPanel() {
                 }
             }
         }
+        Spacer(modifier = Modifier.height(24.dp))
+        EraserReportCard()
         Spacer(modifier = Modifier.height(32.dp))
+    }
+}
+
+@Composable
+internal fun EraserReportCard(
+    initialTabletModel: String = Build.MODEL.orEmpty(),
+    openDraft: ((String) -> Boolean)? = null
+) {
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    var tablet by rememberSaveable(initialTabletModel) { mutableStateOf(initialTabletModel) }
+    var app by rememberSaveable { mutableStateOf("") }
+    var resultName by rememberSaveable { mutableStateOf<String?>(null) }
+    var chooseResult by remember { mutableStateOf(false) }
+    var noMailApp by rememberSaveable { mutableStateOf(false) }
+    val result = EraserReport.Result.entries.firstOrNull { it.name == resultName }
+    val draft = EraserReport.body(tablet, app, result)
+    DetailItemCard {
+        TextButton(
+            onClick = { expanded = !expanded; chooseResult = false },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Report this tablet", modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold)
+            Icon(if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, null)
+        }
+        if (expanded) {
+            OutlinedTextField(
+                value = tablet, onValueChange = { tablet = it; noMailApp = false },
+                label = { Text("Tablet model") }, modifier = Modifier.fillMaxWidth(), singleLine = true
+            )
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(
+                value = app, onValueChange = { app = it; noMailApp = false },
+                label = { Text("Note-taking app") }, modifier = Modifier.fillMaxWidth(), singleLine = true
+            )
+            Spacer(Modifier.height(8.dp))
+            Box {
+                OutlinedButton(onClick = { chooseResult = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text(result?.label ?: "Select eraser result", modifier = Modifier.weight(1f))
+                    Icon(Icons.Default.KeyboardArrowDown, null)
+                }
+                DropdownMenu(expanded = chooseResult, onDismissRequest = { chooseResult = false }) {
+                    EraserReport.Result.entries.forEach { choice ->
+                        DropdownMenuItem(text = { Text(choice.label) }, onClick = {
+                            resultName = choice.name
+                            chooseResult = false
+                            noMailApp = false
+                        })
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            // 5% 回饋目前只是草案：措辭與適用條件都未定案。依 BJ 說法先由客服審核，
+            // 再由既有訂單後台人工處理——App 不自動發放、不收訂單號或個資、不碰訂單資料。
+            Text(
+                "Draft — not active yet. Wording and terms are still being confirmed.",
+                fontSize = 12.sp, fontWeight = FontWeight.Bold, color = EiP_Orange
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "Eligible compatibility reports can receive a 5% reward on their order after review.",
+                fontSize = 12.sp, color = Text_Black, lineHeight = 17.sp
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "Reports that the eraser works and reports that it does not both count — a positive review is not required. " +
+                    "Reward form, calculation basis, eligible channels and per-order limits are not confirmed. " +
+                    "Customer service reviews each report and handles it through the existing order process; nothing is issued automatically.",
+                fontSize = 12.sp, color = Text_LightGray, lineHeight = 17.sp
+            )
+            Spacer(Modifier.height(12.dp))
+            Text("Opens an email draft. You review and send it.", fontSize = 12.sp, color = Text_LightGray)
+            Button(
+                enabled = draft != null, modifier = Modifier.fillMaxWidth(),
+                onClick = {
+                    if (draft != null) {
+                        noMailApp = if (openDraft != null) {
+                            !openDraft(draft)
+                        } else {
+                            val address = "mailto:${EraserReport.RECIPIENT}?subject=" +
+                                Uri.encode(EraserReport.SUBJECT) + "&body=" + Uri.encode(draft)
+                            try {
+                                context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse(address)))
+                                false
+                            } catch (_: android.content.ActivityNotFoundException) {
+                                true
+                            }
+                        }
+                    }
+                }
+            ) { Text("Open email draft") }
+            if (noMailApp && draft != null) {
+                Text("No email app found. Email the report to ${EraserReport.RECIPIENT}.", fontSize = 12.sp)
+                TextButton(onClick = {
+                    clipboard.setText(AnnotatedString("To: ${EraserReport.RECIPIENT}\nSubject: ${EraserReport.SUBJECT}\n\n$draft"))
+                }) { Text("Copy email details") }
+            }
+        }
     }
 }
 
