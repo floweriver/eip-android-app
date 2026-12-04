@@ -51,6 +51,7 @@ import androidx.compose.ui.layout.*
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.booleanResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.AnnotatedString
@@ -117,8 +118,11 @@ fun DebugScreen(viewModel: BluetoothViewModel) {
     val context = LocalContext.current
     var showTutorial by rememberSaveable { mutableStateOf(false) }
     var showFlipTutorial by rememberSaveable { mutableStateOf(false) }
-    // 右上角書本：使用說明的產品選單，任何畫面都能打開
+    // 右上角書本：使用說明的產品選單，任何畫面都能打開。
+    // 該語言未販售觸控筆時（manual_show_pencil = false，目前為繁中）不出選單，直接開 FlipStand 說明書。
     var showManualPicker by rememberSaveable { mutableStateOf(false) }
+    val manualShowsPencil = booleanResource(R.bool.manual_show_pencil)
+    val openManual: () -> Unit = { if (manualShowsPencil) showManualPicker = true else showFlipTutorial = true }
     // 第一次成功連上(且沒看過教學)時，跳出彈窗教學；筆與 Flip 鍵盤各有一份、各看一次
     LaunchedEffect(activeDevice?.id) {
         if (activeDevice == null) return@LaunchedEffect
@@ -141,7 +145,7 @@ fun DebugScreen(viewModel: BluetoothViewModel) {
         if (activeDevice == null) {
             DeviceScannerOverlay(discoveredDevices, viewModel)
         } else if (activeDevice.isFlipKeyboard) {
-            FlipKeyboardScreen(activeDevice, viewModel, onShowManual = { showManualPicker = true })
+            FlipKeyboardScreen(activeDevice, viewModel, onShowManual = openManual)
         } else {
             val isPanelOpen = activePanel != DetailPanel.NONE
             val panelWidth = if (isLandscape) 480.dp else 320.dp
@@ -209,7 +213,7 @@ fun DebugScreen(viewModel: BluetoothViewModel) {
         // 配對畫面與筆的畫面：書本放在右上角（Flip 畫面的書本在它自己的頁首裡）
         if (activeDevice == null || !activeDevice.isFlipKeyboard) {
             ManualButton(
-                onClick = { showManualPicker = true },
+                onClick = openManual,
                 modifier = Modifier.align(Alignment.TopEnd).padding(24.dp)
             )
         }

@@ -76,7 +76,8 @@
     <string name="flip_language_system">跟隨系統</string>
     <string name="flip_language">語言</string>
 
-    <!-- 使用說明入口（右上角書本圖示）與產品選單 -->
+    <!-- 使用說明入口（右上角書本圖示）與產品選單。台灣暫未販售 USI 2.0 Ultra：不列出、書本直接開 FlipStand 說明書 -->
+    <bool name="manual_show_pencil">false</bool>
     <string name="manual_open">使用說明</string>
     <string name="manual_title">使用說明</string>
     <string name="manual_subtitle">選擇產品以查看說明</string>

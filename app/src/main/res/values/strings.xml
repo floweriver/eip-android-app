@@ -107,7 +107,10 @@
     <string name="flip_language_system">System default</string>
     <string name="flip_language">Language</string>
 
-    <!-- 使用說明入口（右上角書本圖示）與產品選單 -->
+    <!-- 使用說明入口（右上角書本圖示）與產品選單。
+         manual_show_pencil：是否在產品選單列出 eiP USI 2.0 Ultra；為 false 時書本直接開 FlipStand 說明書
+         （台灣暫未販售 USI 2.0 Ultra，繁中版設為 false，開賣後改回 true 即可）。 -->
+    <bool name="manual_show_pencil">true</bool>
     <string name="manual_open">User guide</string>
     <string name="manual_title">User Guide</string>
     <string name="manual_subtitle">Choose a product to view its guide</string>
