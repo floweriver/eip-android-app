@@ -13,7 +13,8 @@ class EraserReportTest {
     @Test fun eachChoiceProducesOnlyUserProvidedFields() {
         for (result in EraserReport.Result.entries) {
             assertEquals(
-                "Tablet model: Pixel Tablet\nNote-taking app: Notes & PDF\nTail Eraser result: ${result.label}",
+                "Tablet model: Pixel Tablet\nNote-taking app: Notes & PDF\n" +
+                    "Tail Eraser result: ${result.label}\n\n${EraserReport.ATTACH_REMINDER}",
                 EraserReport.body(" Pixel Tablet ", " Notes & PDF ", result)
             )
         }

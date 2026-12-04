@@ -745,26 +745,31 @@ internal fun EraserReportCard(
                 }
             }
             Spacer(Modifier.height(12.dp))
-            // 5% 回饋目前只是草案：措辭與適用條件都未定案。依 BJ 說法先由客服審核，
-            // 再由既有訂單後台人工處理——App 不自動發放、不收訂單號或個資、不碰訂單資料。
+            // 獎勵條款：泰有 2026-12-04 指定——附真實測試影片的回報，我們以他來信的
+            // Email 聯繫，並提供當時訂單 5% 獎勵回饋。訂單在後續聯繫時查，App 不收
+            // 訂單號或個資、不自動發放、不碰訂單資料。
+            // 未定案：有效期、每人／每訂單上限、適用通路。條款沒說的不要寫進畫面。
             Text(
-                "Draft — not active yet. Wording and terms are still being confirmed.",
+                "Reward: 5% back on your order",
                 fontSize = 12.sp, fontWeight = FontWeight.Bold, color = EiP_Orange
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                "Eligible compatibility reports can receive a 5% reward on their order after review.",
+                "Attach a real video of your test. We'll reply to the email you send from and " +
+                    "arrange a 5% reward on the order you bought this with.",
                 fontSize = 12.sp, color = Text_Black, lineHeight = 17.sp
             )
             Spacer(Modifier.height(4.dp))
             Text(
                 "Reports that the eraser works and reports that it does not both count — a positive review is not required. " +
-                    "Reward form, calculation basis, eligible channels and per-order limits are not confirmed. " +
-                    "Customer service reviews each report and handles it through the existing order process; nothing is issued automatically.",
+                    "Each report is reviewed by a person; nothing is issued automatically.",
                 fontSize = 12.sp, color = Text_LightGray, lineHeight = 17.sp
             )
             Spacer(Modifier.height(12.dp))
-            Text("Opens an email draft. You review and send it.", fontSize = 12.sp, color = Text_LightGray)
+            Text(
+                "Opens an email draft. You review it, attach your video, and send it.",
+                fontSize = 12.sp, color = Text_LightGray
+            )
             Button(
                 enabled = draft != null, modifier = Modifier.fillMaxWidth(),
                 onClick = {
