@@ -1,6 +1,7 @@
 // v1.0.0 | 2026-11-27 | 初版：eiP Flip Keyboard（KL122）首次使用教學
 //
 // changelog:
+//   v1.0.1 | 2026-12-04 | 第 1 頁改為數字 1～5 編號；第 5 點文案改為「充電線在鍵盤背面，將線接在裝置上也能直接使用鍵盤」。
 //   v1.0.0 | 2026-11-27 | 自 iOS 版 FlipTutorialManager / FlipTutorialView 移植。
 //                         五頁：認識鍵盤、依系統切換模式、Type-C 有線、設定快捷鍵、休眠時間。
 //                         版面比照觸控筆的 TutorialOverlay（置中白卡＋半透明遮罩、橘色按鈕），
@@ -219,10 +220,14 @@ private fun FlipLandscapePage(page: Int, controls: @Composable (fill: Boolean) -
     }
 }
 
-/** 標題置中；說明以換行拆成多條，每條一個圓點、左對齊，讀起來比一整段置中輕鬆。 */
+/**
+ * 標題置中；說明以換行拆成多條、左對齊，讀起來比一整段置中輕鬆。
+ * 第 1 頁（認識鍵盤）是五個部位的介紹，用數字 1～5 編號；其餘頁用圓點。
+ */
 @Composable
 private fun FlipTutorialText(page: Int) {
     val lines = stringResource(pageDescriptionRes(page)).split('\n').map { it.trim() }.filter { it.isNotEmpty() }
+    val numbered = page == 0
     Text(
         stringResource(pageTitleRes(page)),
         fontSize = 24.sp,
@@ -236,15 +241,24 @@ private fun FlipTutorialText(page: Int) {
         modifier = Modifier.widthIn(max = 440.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        for (line in lines) {
+        lines.forEachIndexed { i, line ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(
-                    modifier = Modifier
-                        .padding(top = 8.dp)
-                        .size(5.dp)
-                        .background(TutorialSubtitle.copy(alpha = 0.7f), CircleShape)
-                )
-                Text(line, fontSize = 15.sp, lineHeight = 21.sp, color = TutorialSubtitle)
+                if (numbered) {
+                    Box(
+                        modifier = Modifier.padding(top = 1.dp).size(19.dp).background(TutorialOrange, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("${i + 1}", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    }
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .padding(top = 8.dp)
+                            .size(5.dp)
+                            .background(TutorialSubtitle.copy(alpha = 0.7f), CircleShape)
+                    )
+                }
+                Text(line, fontSize = 15.sp, lineHeight = 21.sp, color = TutorialSubtitle, modifier = Modifier.weight(1f))
             }
         }
     }
