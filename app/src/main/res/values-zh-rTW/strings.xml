@@ -64,7 +64,7 @@
     <string name="flip_tutorial_next">下一步</string>
     <string name="flip_tutorial_done">開始使用</string>
     <string name="flip_tutorial_page1_title">認識你的鍵盤</string>
-    <string name="flip_tutorial_page1_description">F1–F3：三顆自訂快捷鍵\nF4：藍牙配對\nF10–F12：切換裝置 1–3\n側邊開關撥到開啟才能使用，旁邊是 USB-C 充電孔\n充電線接在鍵盤背面，接線時也能直接使用</string>
+    <string name="flip_tutorial_page1_description">F1–F3：三顆自訂快捷鍵\nF4：藍牙配對\nF10–F12：切換裝置 1–3\n側邊開關撥到開啟才能使用，旁邊是 USB-C 充電孔\n充電線在鍵盤背面，將線接在裝置上也能直接使用鍵盤</string>
     <string name="flip_tutorial_page2_title">依裝置系統切換模式</string>
     <string name="flip_tutorial_page2_description">每台裝置都要選對系統，快捷鍵才正確\nAndroid 手機、平板請選 Android（Samsung Galaxy 選 Samsung）\n在 App 選好系統，鍵盤會自動套用\n鍵盤上也可按 Fn + E（iOS）/ Q（Android）/ W（Windows）/ S（Samsung）</string>
     <string name="flip_tutorial_page3_title">Type-C 有線連接</string>

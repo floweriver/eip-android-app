@@ -64,7 +64,7 @@
     <string name="flip_tutorial_next">次へ</string>
     <string name="flip_tutorial_done">はじめる</string>
     <string name="flip_tutorial_page1_title">キーボードを知る</string>
-    <string name="flip_tutorial_page1_description">F1〜F3：3 つのカスタムショートカット\nF4：Bluetooth ペアリング\nF10〜F12：デバイス 1〜3 の切り替え\n側面のスイッチをオンにして使用、その横は USB-C 充電ポート\nケーブルは背面に接続、有線のままでも使用可</string>
+    <string name="flip_tutorial_page1_description">F1〜F3：3 つのカスタムショートカット\nF4：Bluetooth ペアリング\nF10〜F12：デバイス 1〜3 の切り替え\n側面のスイッチをオンにして使用、その横は USB-C 充電ポート\nケーブルはキーボードの背面にあり、デバイスにつなげば有線のままでも使用可</string>
     <string name="flip_tutorial_page2_title">デバイスのシステムに合わせる</string>
     <string name="flip_tutorial_page2_description">各デバイスに正しいシステムを選ぶとショートカットが動作\nAndroid スマートフォン・タブレットは Android を選択（Samsung Galaxy は Samsung）\nアプリで選ぶと、キーボードに自動で適用\nキーボードでは Fn + E（iOS）/ Q（Android）/ W（Windows）/ S（Samsung）</string>
     <string name="flip_tutorial_page3_title">Type-C 有線接続</string>

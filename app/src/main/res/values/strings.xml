@@ -95,7 +95,7 @@
     <string name="flip_tutorial_next">Next</string>
     <string name="flip_tutorial_done">Get Started</string>
     <string name="flip_tutorial_page1_title">Meet Your Keyboard</string>
-    <string name="flip_tutorial_page1_description">F1–F3: three custom shortcut keys\nF4: Bluetooth pairing\nF10–F12: switch between devices 1–3\nSlide the side switch to ON; next to it is the USB-C charging port\nThe cable plugs into the back, and the keyboard works while wired</string>
+    <string name="flip_tutorial_page1_description">F1–F3: three custom shortcut keys\nF4: Bluetooth pairing\nF10–F12: switch between devices 1–3\nSlide the side switch to ON; next to it is the USB-C charging port\nThe cable is on the back of the keyboard; plug it into your device and the keyboard works while wired</string>
     <string name="flip_tutorial_page2_title">Match the System to Your Device</string>
     <string name="flip_tutorial_page2_description">Pick the right system for each device so shortcuts work\nAndroid phones and tablets: choose Android (Samsung Galaxy: Samsung)\nChoose it in the app and the keyboard applies it automatically\nOn the keyboard: Fn + E (iOS) / Q (Android) / W (Windows) / S (Samsung)</string>
     <string name="flip_tutorial_page3_title">Type-C Wired Connection</string>
