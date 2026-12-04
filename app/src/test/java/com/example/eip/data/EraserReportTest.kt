@@ -20,9 +20,14 @@ class EraserReportTest {
         assertEquals("service-us@lemeng.com.tw", EraserReport.RECIPIENT)
     }
 
-    @Test fun onlyModelsWithPositiveEvidenceAppearPublicly() {
+    @Test fun workingAndUnsupportedPartitionAllTestedDevices() {
         assertEquals(setOf("Google Pixel Tablet", "Amazon Fire Max 11"),
-            EraserAppSupport.publicDevices.map { it.name }.toSet())
+            EraserAppSupport.workingDevices.map { it.name }.toSet())
+        assertEquals(setOf("Lenovo Chromebook Duet (2021)", "Acer Chromebook Spin 311"),
+            EraserAppSupport.unsupportedDevices.map { it.name }.toSet())
+        // 兩組必須剛好切完全部機型，不能有機型從表上消失
+        assertEquals(EraserAppSupport.devices.size,
+            EraserAppSupport.workingDevices.size + EraserAppSupport.unsupportedDevices.size)
         assertEquals(4, EraserAppSupport.devices.size)
     }
 }

@@ -563,14 +563,22 @@ fun EraserSupportSummaryCard(onClick: () -> Unit) {
     }
 }
 
-/** 完整的 app × 平板表。目前這台排在最前面並標記出來。 */
+/**
+ * 完整的 app × 平板表。目前這台排在最前面並標記出來。
+ *
+ * 全部 app 都不可用的機型折疊在下方，點開才顯示——那些機型是測過的，藏起來會讓
+ * 它們的使用者誤以為沒測過。若目前這台就在那組裡，預設展開。
+ */
 @Composable
 fun EraserAppSupportPanel() {
     val current = remember { EraserAppSupport.currentDevice() }
-    val ordered = remember(current) {
-        if (current == null) EraserAppSupport.publicDevices
-        else listOf(current) + EraserAppSupport.publicDevices.filter { it !== current }
+    val working = remember(current) {
+        val list = EraserAppSupport.workingDevices
+        if (current == null || current !in list) list else listOf(current) + list.filter { it !== current }
     }
+    val unsupported = EraserAppSupport.unsupportedDevices
+    var showUnsupported by remember { mutableStateOf(current != null && current in unsupported) }
+
     Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
         Text(
             "Tail Eraser only works in apps that support USI erase. If an app is listed as not supported, that is the app \u2014 not your pencil.",
@@ -578,41 +586,67 @@ fun EraserAppSupportPanel() {
         )
         Spacer(modifier = Modifier.height(6.dp))
         Text(
-            "Only tablets with at least one verified working app are shown. If yours is not listed, you can report your result below.",
+            "These are our own test results. Tablets we have not tested are not listed \u2014 if yours is missing, you can report your result below.",
             fontSize = 12.sp, color = Text_LightGray, lineHeight = 17.sp
         )
         if (current == null) {
             Spacer(modifier = Modifier.height(16.dp))
             DetailItemCard {
                 Text(
-                    "This tablet is not in the public list. You can report your result below.",
+                    "This tablet is not in the list yet, so we have no results for it.",
                     fontSize = 12.sp, color = Text_LightGray, lineHeight = 17.sp
                 )
             }
         }
-        ordered.forEach { device ->
+
+        working.forEach { device -> EraserDeviceCard(device, device === current) }
+
+        if (unsupported.isNotEmpty()) {
             Spacer(modifier = Modifier.height(24.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(device.name, fontSize = 13.sp, color = Text_LightGray, modifier = Modifier.weight(1f))
-                if (device === current) Text("This tablet", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = EiP_Orange)
-            }
-            Spacer(modifier = Modifier.height(8.dp))
-            DetailItemCard {
-                device.results.forEachIndexed { index, result ->
-                    if (index > 0) Spacer(modifier = Modifier.height(12.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(result.app, fontSize = 14.sp, color = Text_Black, modifier = Modifier.weight(1f))
+            DetailItemCard(onClick = { showUnsupported = !showUnsupported }) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Tested, eraser not working (${unsupported.size})", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                         Text(
-                            result.status.label, fontSize = 13.sp, fontWeight = FontWeight.Bold,
-                            color = if (result.status == EraserAppSupport.Status.WORKS) EiP_Green else Text_LightGray
+                            "We tested these tablets and none of the apps above supported the tail eraser.",
+                            fontSize = 12.sp, color = Text_LightGray, lineHeight = 17.sp
                         )
                     }
+                    Icon(
+                        if (showUnsupported) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                        null, tint = Text_LightGray
+                    )
                 }
             }
+            if (showUnsupported) unsupported.forEach { device -> EraserDeviceCard(device, device === current) }
         }
+
         Spacer(modifier = Modifier.height(24.dp))
         EraserReportCard()
         Spacer(modifier = Modifier.height(32.dp))
+    }
+}
+
+/** 一台平板的四個 app 結果。 */
+@Composable
+private fun EraserDeviceCard(device: EraserAppSupport.Device, isCurrent: Boolean) {
+    Spacer(modifier = Modifier.height(24.dp))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(device.name, fontSize = 13.sp, color = Text_LightGray, modifier = Modifier.weight(1f))
+        if (isCurrent) Text("This tablet", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = EiP_Orange)
+    }
+    Spacer(modifier = Modifier.height(8.dp))
+    DetailItemCard {
+        device.results.forEachIndexed { index, result ->
+            if (index > 0) Spacer(modifier = Modifier.height(12.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(result.app, fontSize = 14.sp, color = Text_Black, modifier = Modifier.weight(1f))
+                Text(
+                    result.status.label, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                    color = if (result.status == EraserAppSupport.Status.WORKS) EiP_Green else Text_LightGray
+                )
+            }
+        }
     }
 }
 

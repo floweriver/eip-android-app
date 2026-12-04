@@ -94,17 +94,32 @@ object EraserAppSupport {
         )
     )
 
-    /** Public list: only devices with at least one verified working app. */
-    val publicDevices: List<Device> = devices.filter { device ->
+    /** 至少有一個 app 實測可用的機型。表上直接展開顯示。 */
+    val workingDevices: List<Device> = devices.filter { device ->
         device.results.any { it.status == Status.WORKS }
     }
 
-    /** 目前這台平板在表中的那一列；不在表中（或識別字還沒補）回傳 null。 */
+    /**
+     * 測過、但沒有任何 app 可用的機型。畫面上折疊起來，點開才顯示。
+     *
+     * 這組「測過但不能用」和「根本沒測」是兩件事，不能混在一起：完全不顯示會讓
+     * 這些機型的使用者分不出自己是哪一種，而這恰好是最該讓他們知道的資訊。
+     */
+    val unsupportedDevices: List<Device> = devices.filter { device ->
+        device.results.none { it.status == Status.WORKS }
+    }
+
+    /**
+     * 目前這台平板在表中的那一列；不在表中（或識別字還沒補）回傳 null。
+     *
+     * 必須查 [devices] 全部，不能只查 [workingDevices]——否則測過但全不可用的機型
+     * 會被判成 null，畫面就會對使用者說「還沒測過」，而那是錯的。
+     */
     fun currentDevice(): Device? {
         val haystack = listOf(Build.DEVICE, Build.MODEL, Build.PRODUCT)
             .joinToString(" ") { it ?: "" }
             .lowercase()
-        return publicDevices.firstOrNull { device ->
+        return devices.firstOrNull { device ->
             device.identifiers.any { it.isNotEmpty() && haystack.contains(it) }
         }
     }
