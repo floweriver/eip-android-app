@@ -117,4 +117,22 @@
     <string name="manual_kind_pencil">Stylus</string>
     <string name="manual_kind_keyboard">Keyboard</string>
     <string name="manual_close">Close</string>
+
+    <!-- 配對頁（尚未連線） -->
+    <string name="pairing_title_pair">Pair your eiP device</string>
+    <string name="pairing_title_connect">Connect your eiP device</string>
+    <string name="pairing_subtitle_empty">We couldn\'t find your device nearby.\nPair it in Bluetooth Settings first.</string>
+    <string name="pairing_subtitle_found">Device detected.\nTurn it on and keep it near this tablet; it connects automatically.</string>
+    <string name="pairing_connect">Connect</string>
+    <string name="pairing_connecting">Connecting…</string>
+    <string name="pairing_offline">Offline</string>
+    <string name="pairing_guide_title">Not seeing your device? Put it in Bluetooth pairing mode</string>
+    <string name="pairing_pen_step1">Hold the pen button for 3 s to turn it on</string>
+    <string name="pairing_pen_step2">The LED flashes while in pairing mode</string>
+    <string name="pairing_pen_step3">Pick “eiP USI 2.0 Ultra” in Bluetooth Settings</string>
+    <string name="pairing_kb_step1">Slide the side power switch on</string>
+    <string name="pairing_kb_step2">Hold F4 for 3 s until the LED flashes</string>
+    <string name="pairing_kb_step3">Pick “eiP Flipstand Keyboard” in Bluetooth Settings</string>
+    <string name="pairing_manual_button">View user guide</string>
+    <string name="pairing_bluetooth_settings">Bluetooth Settings</string>
 </resources>

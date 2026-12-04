@@ -83,4 +83,22 @@
     <string name="manual_kind_pencil">スタイラスペン</string>
     <string name="manual_kind_keyboard">キーボード</string>
     <string name="manual_close">閉じる</string>
+
+    <!-- 配對頁（尚未連線） -->
+    <string name="pairing_title_pair">eiP デバイスをペアリング</string>
+    <string name="pairing_title_connect">eiP デバイスに接続</string>
+    <string name="pairing_subtitle_empty">近くにデバイスが見つかりません\nまず Bluetooth 設定でペアリングしてください</string>
+    <string name="pairing_subtitle_found">デバイスを検出しました\n電源を入れてタブレットの近くに置くと自動で接続します</string>
+    <string name="pairing_connect">接続</string>
+    <string name="pairing_connecting">接続中…</string>
+    <string name="pairing_offline">オフライン</string>
+    <string name="pairing_guide_title">デバイスが見つからない場合は、ペアリングモードにしてください</string>
+    <string name="pairing_pen_step1">ペンのボタンを 3 秒長押しして電源オン</string>
+    <string name="pairing_pen_step2">LED が点滅している間がペアリングモード</string>
+    <string name="pairing_pen_step3">Bluetooth 設定で「eiP USI 2.0 Ultra」を選択</string>
+    <string name="pairing_kb_step1">側面の電源スイッチをオン</string>
+    <string name="pairing_kb_step2">F4 を 3 秒長押しし、LED が点滅するまで待つ</string>
+    <string name="pairing_kb_step3">Bluetooth 設定で「eiP Flipstand Keyboard」を選択</string>
+    <string name="pairing_manual_button">取扱説明を見る</string>
+    <string name="pairing_bluetooth_settings">Bluetooth 設定</string>
 </resources>
