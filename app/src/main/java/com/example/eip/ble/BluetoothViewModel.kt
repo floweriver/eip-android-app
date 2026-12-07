@@ -496,8 +496,8 @@ class BluetoothViewModel(application: Application) : AndroidViewModel(applicatio
             BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
         }
         val ok = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            // BluetoothStatusCodes.SUCCESS == 0；用字面值避免在舊版裝置觸發類別解析
-            gatt.writeCharacteristic(characteristic, packet, writeType) == 0
+            // 這個分支只在 API 33+ 執行；SUCCESS 是編譯期常數，會被內嵌為字面值，舊裝置不會載入該類別
+            gatt.writeCharacteristic(characteristic, packet, writeType) == BluetoothStatusCodes.SUCCESS
         } else {
             @Suppress("DEPRECATION") characteristic.writeType = writeType
             @Suppress("DEPRECATION") characteristic.value = packet

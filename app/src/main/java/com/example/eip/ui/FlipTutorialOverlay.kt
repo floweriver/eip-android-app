@@ -1,6 +1,7 @@
 // v1.0.0 | 2026-11-27 | 初版：eiP Flip Keyboard（KL122）首次使用教學
 //
 // changelog:
+//   v1.1.0 | 2026-12-07 | 教學圖改用設計定稿（1000×800 單一構圖，直橫共用一張），移除 -land 橫向變體。
 //   v1.0.1 | 2026-12-04 | 第 1 頁改為數字 1～5 編號；第 5 點文案改為「充電線在鍵盤背面，將線接在裝置上也能直接使用鍵盤」。
 //   v1.0.0 | 2026-11-27 | 自 iOS 版 FlipTutorialManager / FlipTutorialView 移植。
 //                         五頁：認識鍵盤、依系統切換模式、Type-C 有線、設定快捷鍵、休眠時間。
@@ -83,11 +84,9 @@ private fun pageDescriptionRes(page: Int): Int = when (page) {
 }
 
 /**
- * 圖片資源名稱 `flip_tutorial_{頁碼}`。語言與方向交給資源系統挑：
- * drawable-zh-rTW-nodpi / drawable-ja-nodpi / drawable-nodpi（英文），橫向加 -land。
- *
- * 注意：-land 資料夾裡的圖是**直式**構圖——裝置橫向時版面是「文案在左、圖片在右」，
- * 圖片區是直立的窄長條；無方向限定的圖用於裝置直立、圖片在上方，是**橫式**構圖。
+ * 圖片資源名稱 `flip_tutorial_{頁碼}`。語言交給資源系統挑：
+ * drawable-zh-rTW-nodpi / drawable-ja-nodpi / drawable-nodpi（英文）。
+ * 設計定稿為 5:4 單一構圖，直向、橫向共用同一張，不再分 -land 變體。
  */
 private fun pageImageName(page: Int): String = "flip_tutorial_${page + 1}"
 
@@ -165,7 +164,7 @@ private fun FlipPortraitPage(page: Int, controls: @Composable (fill: Boolean) ->
                 .background(TutorialImageBg),
             contentAlignment = Alignment.Center
         ) {
-            FlipTutorialImage(page, modifier = Modifier.fillMaxSize())
+            FlipTutorialImage(page, modifier = Modifier.fillMaxSize().padding(12.dp))
         }
         Column(
             modifier = Modifier
@@ -215,7 +214,7 @@ private fun FlipLandscapePage(page: Int, controls: @Composable (fill: Boolean) -
             modifier = Modifier.weight(1f).fillMaxHeight().background(TutorialImageBg),
             contentAlignment = Alignment.Center
         ) {
-            FlipTutorialImage(page, modifier = Modifier.fillMaxSize())
+            FlipTutorialImage(page, modifier = Modifier.fillMaxSize().padding(12.dp))
         }
     }
 }

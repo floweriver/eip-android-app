@@ -57,7 +57,6 @@
     <string name="flip_foreign_keys_clear">既定に戻す</string>
 
     <!-- 首次使用教學 -->
-    <string name="flip_tutorial_help">チュートリアルを見る</string>
     <string name="flip_tutorial_close">閉じる</string>
     <string name="flip_tutorial_skip">スキップ</string>
     <string name="flip_tutorial_previous">戻る</string>
@@ -83,6 +82,9 @@
     <string name="manual_kind_pencil">スタイラスペン</string>
     <string name="manual_kind_keyboard">キーボード</string>
     <string name="manual_close">閉じる</string>
+    <string name="manual_pairing_hint">初めてお使いの場合は、デバイスをペアリングモードにしてから、タブレットの Bluetooth 設定で選択してください</string>
+    <string name="manual_pairing_pencil">電源を入れると自動でペアリングモードになります</string>
+    <string name="manual_pairing_keyboard">F10〜F12 のいずれかを押してから F4 を長押し</string>
 
     <!-- 配對頁（尚未連線） -->
     <string name="pairing_title_pair">eiP デバイスをペアリング</string>
@@ -93,11 +95,11 @@
     <string name="pairing_connecting">接続中…</string>
     <string name="pairing_offline">オフライン</string>
     <string name="pairing_guide_title">デバイスが見つからない場合は、ペアリングモードにしてください</string>
-    <string name="pairing_pen_step1">ペンのボタンを 3 秒長押しして電源オン</string>
-    <string name="pairing_pen_step2">LED が点滅している間がペアリングモード</string>
+    <string name="pairing_pen_step1">ペンの電源を入れる</string>
+    <string name="pairing_pen_step2">電源を入れると自動でペアリングモードになります</string>
     <string name="pairing_pen_step3">Bluetooth 設定で「eiP USI 2.0 Ultra」を選択</string>
     <string name="pairing_kb_step1">側面の電源スイッチをオン</string>
-    <string name="pairing_kb_step2">F4 を 3 秒長押しし、LED が点滅するまで待つ</string>
+    <string name="pairing_kb_step2">F10〜F12 のいずれかを押してから F4 を長押し</string>
     <string name="pairing_kb_step3">Bluetooth 設定で「eiP Flipstand Keyboard」を選択</string>
     <string name="pairing_manual_button">取扱説明を見る</string>
     <string name="pairing_bluetooth_settings">Bluetooth 設定</string>

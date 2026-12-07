@@ -57,7 +57,6 @@
     <string name="flip_foreign_keys_clear">改為預設</string>
 
     <!-- Flip 鍵盤首次使用教學 -->
-    <string name="flip_tutorial_help">查看教學</string>
     <string name="flip_tutorial_close">關閉</string>
     <string name="flip_tutorial_skip">略過</string>
     <string name="flip_tutorial_previous">上一步</string>
@@ -84,6 +83,9 @@
     <string name="manual_kind_pencil">觸控筆</string>
     <string name="manual_kind_keyboard">鍵盤</string>
     <string name="manual_close">關閉</string>
+    <string name="manual_pairing_hint">首次使用請先讓裝置進入配對模式，再到平板的藍牙設定選取裝置</string>
+    <string name="manual_pairing_pencil">開機後即自動進入配對模式</string>
+    <string name="manual_pairing_keyboard">選擇 F10–F12 任一裝置鍵後，長按 F4</string>
 
     <!-- 配對頁（尚未連線） -->
     <string name="pairing_title_pair">配對你的 eiP 裝置</string>
@@ -94,11 +96,11 @@
     <string name="pairing_connecting">連線中…</string>
     <string name="pairing_offline">離線</string>
     <string name="pairing_guide_title">還沒看到裝置？讓產品進入藍牙配對模式</string>
-    <string name="pairing_pen_step1">長按筆身按鈕 3 秒開機</string>
-    <string name="pairing_pen_step2">指示燈閃爍即為配對模式</string>
+    <string name="pairing_pen_step1">開啟筆的電源</string>
+    <string name="pairing_pen_step2">開機後即自動進入配對模式</string>
     <string name="pairing_pen_step3">到系統藍牙設定選「eiP USI 2.0 Ultra」</string>
     <string name="pairing_kb_step1">撥開側邊電源開關</string>
-    <string name="pairing_kb_step2">長按 F4 3 秒，指示燈閃爍</string>
+    <string name="pairing_kb_step2">選擇 F10–F12 任一裝置鍵後，長按 F4</string>
     <string name="pairing_kb_step3">到系統藍牙設定選「eiP Flipstand Keyboard」</string>
     <string name="pairing_manual_button">查看使用說明</string>
     <string name="pairing_bluetooth_settings">藍牙設定</string>

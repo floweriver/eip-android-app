@@ -1,34 +1,6 @@
 <resources>
-    <string name="app_name">eiP Manager</string>
-    
-    <!-- Device Card -->
-    <string name="status_label">Status: %1$s</string>
-    <string name="btn_connect">Connect</string>
-    <string name="copyright">© 2024 eiP Technology</string>
-
-    <!-- Settings Sections -->
-    <string name="section_button_sleep">Button &amp; Sleep Config</string>
-    <string name="section_advanced">Advanced Adjustment</string>
-    <string name="section_usi_mode">Tail Button USI Mode</string>
-
-    <!-- Button Labels -->
-    <string name="key_top_single">Top Button: Single Click</string>
-    <string name="key_top_double">Top Button: Double Click</string>
-    <string name="key_top_triple">Top Button: Triple Click</string>
-    <string name="key_bottom_single">Bottom Button: Single Click</string>
-    <string name="key_bottom_double">Bottom Button: Double Click</string>
-    <string name="key_bottom_triple">Bottom Button: Triple Click</string>
-
-    <!-- Specific Settings -->
-    <string name="label_sleep_timer">Auto Sleep Timer</string>
-    <string name="label_signal_strength">Signal Strength</string>
-    <string name="btn_factory_reset">Factory Reset Settings</string>
-    
-    <!-- Units & Status -->
-    <string name="unit_level">Level %1$d</string>
-    <string name="unit_mins">%1$d mins</string>
-    <string name="status_unknown">Unknown</string>
-    <string name="log_title">Communication Log</string>
+    <!-- App 名稱是品牌名，各語言相同，不需翻譯。 -->
+    <string name="app_name" translatable="false">eiP Manager</string>
 
     <!-- eiP Flip Keyboard（KL122）。功能名稱的中英文放在 FlipFunctionCatalog，
          flip_use_chinese_names 決定取哪一欄，須與有無中文字串資源一致。 -->
@@ -88,7 +60,6 @@
     <string name="flip_foreign_keys_clear">Use defaults</string>
 
     <!-- Flip 鍵盤首次使用教學 -->
-    <string name="flip_tutorial_help">Show tutorial</string>
     <string name="flip_tutorial_close">Close</string>
     <string name="flip_tutorial_skip">Skip</string>
     <string name="flip_tutorial_previous">Back</string>
@@ -117,6 +88,9 @@
     <string name="manual_kind_pencil">Stylus</string>
     <string name="manual_kind_keyboard">Keyboard</string>
     <string name="manual_close">Close</string>
+    <string name="manual_pairing_hint">First time? Put the device in pairing mode, then pick it in the tablet\'s Bluetooth settings</string>
+    <string name="manual_pairing_pencil">Enters pairing mode automatically when turned on</string>
+    <string name="manual_pairing_keyboard">Press any of F10–F12, then hold F4</string>
 
     <!-- 配對頁（尚未連線） -->
     <string name="pairing_title_pair">Pair your eiP device</string>
@@ -127,11 +101,11 @@
     <string name="pairing_connecting">Connecting…</string>
     <string name="pairing_offline">Offline</string>
     <string name="pairing_guide_title">Not seeing your device? Put it in Bluetooth pairing mode</string>
-    <string name="pairing_pen_step1">Hold the pen button for 3 s to turn it on</string>
-    <string name="pairing_pen_step2">The LED flashes while in pairing mode</string>
+    <string name="pairing_pen_step1">Turn the pen on</string>
+    <string name="pairing_pen_step2">It enters pairing mode automatically</string>
     <string name="pairing_pen_step3">Pick “eiP USI 2.0 Ultra” in Bluetooth Settings</string>
     <string name="pairing_kb_step1">Slide the side power switch on</string>
-    <string name="pairing_kb_step2">Hold F4 for 3 s until the LED flashes</string>
+    <string name="pairing_kb_step2">Press any of F10–F12, then hold F4</string>
     <string name="pairing_kb_step3">Pick “eiP Flipstand Keyboard” in Bluetooth Settings</string>
     <string name="pairing_manual_button">View user guide</string>
     <string name="pairing_bluetooth_settings">Bluetooth Settings</string>
