@@ -462,9 +462,15 @@ fun DetailPanelContent(
         when (panel) {
             DetailPanel.ERASER -> {
                 val isEraserOn = usiSettings[BleProtocol.Pencil.CMD_TAIL_USI_QUERY] ?: true
+              // 回報入口放在這一頁——有橡皮擦開關的專屬分頁，不放在相容性清單頁的最下面。
+              // 展開後的表單比面板高，所以改為可捲動；DrawingTestBoard 的 weight(1f) 必須換成
+              // 固定高度——weight 不能用在 verticalScroll 的 Column 裡（見 v1.2.0 的教訓）。
+              Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 DetailItemCard { Row(verticalAlignment = Alignment.CenterVertically) { Column(modifier = Modifier.weight(1f)) { Text("Tail Eraser Sensor", fontWeight = FontWeight.Bold, fontSize = 15.sp); Text("Once enabled, flip the pen and hold the tail button to erase in supported apps.", fontSize = 12.sp, color = Text_LightGray) }; Switch(checked = isEraserOn, onCheckedChange = { viewModel.setUsiSwitch(BleProtocol.Pencil.CMD_TAIL_USI_SET, it) }, colors = SwitchDefaults.colors(checkedTrackColor = EiP_Orange)) } }
                 Spacer(modifier = Modifier.height(12.dp)); EraserSupportSummaryCard { onOpenPanel(DetailPanel.ERASER_APPS) }
-                Spacer(modifier = Modifier.height(20.dp)); Box(modifier = Modifier.weight(1f)) { DrawingTestBoard() }
+                Spacer(modifier = Modifier.height(12.dp)); EraserReportCard()
+                Spacer(modifier = Modifier.height(20.dp)); Box(modifier = Modifier.height(260.dp)) { DrawingTestBoard() }
+              }
             }
             DetailPanel.ERASER_APPS -> { EraserAppSupportPanel() }
             DetailPanel.SIGNAL -> {
@@ -666,8 +672,6 @@ fun EraserAppSupportPanel() {
             if (showUnsupported) unsupported.forEach { device -> EraserDeviceCard(device, device === current) }
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
-        EraserReportCard()
         Spacer(modifier = Modifier.height(32.dp))
     }
 }
