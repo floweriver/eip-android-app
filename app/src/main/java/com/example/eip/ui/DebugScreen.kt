@@ -765,18 +765,9 @@ internal fun EraserReportCard(
             // 條件以 currentDevice() 判定：null 代表這台不在表上。清單型號由資料推導，
             // 不寫死，表長大時文案自動跟著更新。
             val listedNames = EraserAppSupport.devices.joinToString(", ") { it.name }
-            if (alreadyListed) {
-                Text(
-                    "This tablet is already on our list",
-                    fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Text_Black
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    "We already have results for it, so this report is not eligible for the reward. " +
-                        "You're still welcome to send it — corrections are useful.",
-                    fontSize = 12.sp, color = Text_LightGray, lineHeight = 17.sp
-                )
-            } else {
+            // 已列入的機型完全不提獎勵——對方沒問，講「你沒有」只是多餘的負面訊息。
+            // 表單照常可用，更正資料對我們有用。
+            if (!alreadyListed) {
                 Text(
                     "Reward: 5% back on your order",
                     fontSize = 12.sp, fontWeight = FontWeight.Bold, color = EiP_Orange
