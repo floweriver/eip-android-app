@@ -60,6 +60,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.booleanResource
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
@@ -185,7 +186,7 @@ fun DebugScreen(viewModel: BluetoothViewModel) {
             }
 
             Box(modifier = Modifier.fillMaxHeight().width(100.dp).padding(start = 16.dp), contentAlignment = Alignment.CenterStart) {
-                SideNavBar(activePanel) { target ->
+                SideNavBar(activePanel, onShowManual = openManual) { target ->
                     activePanel = if (activePanel == target) DetailPanel.NONE else target
                 }
             }
@@ -219,14 +220,6 @@ fun DebugScreen(viewModel: BluetoothViewModel) {
             Box(modifier = Modifier.padding(start = 24.dp, top = 24.dp)) {
                 TopHeader(activeDevice, viewModel)
             }
-        }
-
-        // 筆的畫面：書本放在右上角（配對頁有自己的大按鈕，Flip 畫面的書本在它自己的頁首裡）
-        if (activeDevice != null && !activeDevice.isFlipKeyboard) {
-            ManualButton(
-                onClick = openManual,
-                modifier = Modifier.align(Alignment.TopEnd).padding(24.dp)
-            )
         }
 
         if (showManualPicker) {
@@ -413,12 +406,23 @@ fun StylusLabel(title: String, value: String, isSelected: Boolean, alignment: Al
 }
 
 @Composable
-fun SideNavBar(activePanel: DetailPanel, onSelect: (DetailPanel) -> Unit) {
+fun SideNavBar(activePanel: DetailPanel, onShowManual: () -> Unit, onSelect: (DetailPanel) -> Unit) {
     Surface(modifier = Modifier.width(56.dp).wrapContentHeight(), shape = RoundedCornerShape(28.dp), color = Color.White, shadowElevation = 2.dp) {
         Column(modifier = Modifier.padding(vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             NavIconButton(icon = Icons.Default.Menu, isSelected = activePanel != DetailPanel.SETTINGS) { onSelect(DetailPanel.NONE) }
             NavIconButton(icon = Icons.Default.Settings, isSelected = activePanel == DetailPanel.SETTINGS) { onSelect(DetailPanel.SETTINGS) }
+            // 使用說明。原本固定在右上角，會壓到筆的版面；筆的畫面改收進這裡。
+            // 它是動作不是分頁，所以不吃 isSelected。
+            NavIconButton(iconRes = R.drawable.ic_manual_book, contentDescription = stringResource(R.string.manual_open), onClick = onShowManual)
         }
+    }
+}
+
+/** 工具列用的圖檔版按鈕，樣式與 [NavIconButton] 一致（動作型，無選取狀態）。 */
+@Composable
+private fun NavIconButton(iconRes: Int, contentDescription: String?, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(40.dp).clip(CircleShape)) {
+        Icon(painterResource(iconRes), contentDescription, tint = Text_LightGray, modifier = Modifier.size(20.dp))
     }
 }
 
