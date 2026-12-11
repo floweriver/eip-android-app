@@ -1,6 +1,15 @@
-// v1.3.0 | 2026-09-01 | HOME 移至進階組；選單移除 Gemini
+// v1.6.0 | 2026-12-04 | 新增 Tail Eraser 的 app 適用表與使用者回報
 //
 // changelog:
+//   v1.6.0 | 2026-12-04 | ERASER 面板加上「這台平板」的適用結果摘要，點進去是
+//                         完整的 app × 平板表（新面板 ERASER_APPS），SETTINGS
+//                         的 Support & Guides 也放一個入口。表下方可自行回報。
+//                         資料在 data/EraserAppSupport.kt，與畫面分開。
+//                         本筆原編 v1.5.0，因 feature/flip-keyboard 的配對頁改版
+//                         也用了該號，合併時改為 v1.6.0。
+//   v1.5.0 | 2026-12-04 | 配對頁改為 PairingScreen（配對引導卡、放大的使用說明按鈕）；舊的 DeviceScannerOverlay 移除。
+//   v1.4.0 | 2026-10-01 | 依連線裝置類型分流：Flip 鍵盤走 FlipKeyboardScreen，
+//                         且不跳筆的教學。TopHeader 標題改為可傳入，預設值不變。
 //   v1.3.0 | 2026-09-01 | HOME 從 Universal 移到 Advanced；Gemini 不再提供選擇。
 //                         Gemini 仍保留在 Function.mapping 中——若筆上早已設定
 //                         Gemini，畫面要能正確顯示名稱，不能變成 "No Function"。
@@ -49,7 +58,9 @@ import androidx.compose.ui.layout.*
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.booleanResource
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
@@ -64,6 +75,8 @@ import com.example.eip.ble.BleProtocol
 import com.example.eip.ble.BluetoothViewModel
 import com.example.eip.ble.DeviceConnectionState
 import com.example.eip.ble.LogType
+import com.example.eip.data.EraserAppSupport
+import com.example.eip.data.EraserReport
 import com.example.eip.ui.components.DrawingTestBoard
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -75,8 +88,9 @@ val EiP_Orange = Color(0xFFFF9800)
 val Bg_Gray = Color(0xFFF9F9FB)
 val Text_Black = Color(0xFF1C1C1E)
 val Text_LightGray = Color(0xFFAEAEB2)
+val EiP_Green = Color(0xFF34A853)
 
-enum class DetailPanel { NONE, ERASER, MAPPING, SIGNAL, SETTINGS }
+enum class DetailPanel { NONE, ERASER, MAPPING, SIGNAL, SETTINGS, ERASER_APPS }
 
 // 第一次連上筆時顯示的教學導覽。圖片檔名對應 res/drawable 下的 tutorial_*，
 // 文案(title / subtitle)直接改這裡的字串。
@@ -114,9 +128,20 @@ fun DebugScreen(viewModel: BluetoothViewModel) {
     val activeDevice = discoveredDevices.firstOrNull { it.connectionState == DeviceConnectionState.READY }
     val context = LocalContext.current
     var showTutorial by rememberSaveable { mutableStateOf(false) }
-    // 第一次成功連上筆(且沒看過教學)時，跳出彈窗教學
+    var showFlipTutorial by rememberSaveable { mutableStateOf(false) }
+    // 右上角書本：使用說明的產品選單，任何畫面都能打開。
+    // 該語言未販售觸控筆時（manual_show_pencil = false，目前為繁中）不出選單，直接開 FlipStand 說明書。
+    var showManualPicker by rememberSaveable { mutableStateOf(false) }
+    val manualShowsPencil = booleanResource(R.bool.manual_show_pencil)
+    val openManual: () -> Unit = { if (manualShowsPencil) showManualPicker = true else showFlipTutorial = true }
+    // 第一次成功連上(且沒看過教學)時，跳出彈窗教學；筆與 Flip 鍵盤各有一份、各看一次
     LaunchedEffect(activeDevice?.id) {
-        if (activeDevice != null && !hasSeenTutorial(context)) showTutorial = true
+        if (activeDevice == null) return@LaunchedEffect
+        if (activeDevice.isFlipKeyboard) {
+            if (!hasSeenFlipTutorial(context)) showFlipTutorial = true
+        } else if (!hasSeenTutorial(context)) {
+            showTutorial = true
+        }
     }
     var activePanel by remember { mutableStateOf(DetailPanel.NONE) }
     var targetKeyCode by remember { mutableStateOf(BleProtocol.Pencil.KeyCode.TOP_SINGLE) }
@@ -129,7 +154,9 @@ fun DebugScreen(viewModel: BluetoothViewModel) {
 
     Box(modifier = Modifier.fillMaxSize().background(Bg_Gray)) {
         if (activeDevice == null) {
-            DeviceScannerOverlay(discoveredDevices, viewModel)
+            PairingScreen(discoveredDevices, viewModel, onShowManual = openManual)
+        } else if (activeDevice.isFlipKeyboard) {
+            FlipKeyboardScreen(activeDevice, viewModel, onShowManual = openManual)
         } else {
             val isPanelOpen = activePanel != DetailPanel.NONE
             val panelWidth = if (isLandscape) 480.dp else 320.dp
@@ -159,7 +186,7 @@ fun DebugScreen(viewModel: BluetoothViewModel) {
             }
 
             Box(modifier = Modifier.fillMaxHeight().width(100.dp).padding(start = 16.dp), contentAlignment = Alignment.CenterStart) {
-                SideNavBar(activePanel) { target ->
+                SideNavBar(activePanel, onShowManual = openManual) { target ->
                     activePanel = if (activePanel == target) DetailPanel.NONE else target
                 }
             }
@@ -183,6 +210,7 @@ fun DebugScreen(viewModel: BluetoothViewModel) {
                             debugClickCount = debugClickCount,
                             onDebugClick = { debugClickCount++ },
                             onShowTutorial = { showTutorial = true },
+                            onOpenPanel = { activePanel = it },
                             onDismiss = { activePanel = DetailPanel.NONE }
                         )
                     }
@@ -194,6 +222,19 @@ fun DebugScreen(viewModel: BluetoothViewModel) {
             }
         }
 
+        if (showManualPicker) {
+            ManualPickerDialog(
+                onPick = { product ->
+                    showManualPicker = false
+                    when (product) {
+                        ManualProduct.PENCIL -> showTutorial = true
+                        ManualProduct.FLIP_KEYBOARD -> showFlipTutorial = true
+                    }
+                },
+                onDismiss = { showManualPicker = false }
+            )
+        }
+
         // 彈窗式教學（疊在最上層）
         if (showTutorial) {
             TutorialOverlay(tutorialPages) {
@@ -201,11 +242,18 @@ fun DebugScreen(viewModel: BluetoothViewModel) {
                 showTutorial = false
             }
         }
+        // Flip 鍵盤的教學：略過或看完都算看過，之後只能從頁首「?」重看
+        if (showFlipTutorial) {
+            FlipTutorialOverlay {
+                markFlipTutorialSeen(context)
+                showFlipTutorial = false
+            }
+        }
     }
 }
 
 @Composable
-fun TopHeader(device: BleDevice, viewModel: BluetoothViewModel) {
+fun TopHeader(device: BleDevice, viewModel: BluetoothViewModel, title: String = "USI 2.0 Ultra") {
     val batteryLevel by viewModel.batteryLevel.collectAsState()
     val devices by viewModel.discoveredDevices.collectAsState()
     var menuOpen by remember { mutableStateOf(false) }
@@ -219,7 +267,7 @@ fun TopHeader(device: BleDevice, viewModel: BluetoothViewModel) {
                     indication = null
                 ) { menuOpen = true }
             ) {
-                Text("USI 2.0 Ultra", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Text_Black)
+                Text(title, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Text_Black)
                 Icon(Icons.Default.KeyboardArrowDown, null, modifier = Modifier.padding(start = 2.dp).size(16.dp))
             }
             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
@@ -358,12 +406,23 @@ fun StylusLabel(title: String, value: String, isSelected: Boolean, alignment: Al
 }
 
 @Composable
-fun SideNavBar(activePanel: DetailPanel, onSelect: (DetailPanel) -> Unit) {
+fun SideNavBar(activePanel: DetailPanel, onShowManual: () -> Unit, onSelect: (DetailPanel) -> Unit) {
     Surface(modifier = Modifier.width(56.dp).wrapContentHeight(), shape = RoundedCornerShape(28.dp), color = Color.White, shadowElevation = 2.dp) {
         Column(modifier = Modifier.padding(vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             NavIconButton(icon = Icons.Default.Menu, isSelected = activePanel != DetailPanel.SETTINGS) { onSelect(DetailPanel.NONE) }
             NavIconButton(icon = Icons.Default.Settings, isSelected = activePanel == DetailPanel.SETTINGS) { onSelect(DetailPanel.SETTINGS) }
+            // 使用說明。原本固定在右上角，會壓到筆的版面；筆的畫面改收進這裡。
+            // 它是動作不是分頁，所以不吃 isSelected。
+            NavIconButton(iconRes = R.drawable.ic_manual_book, contentDescription = stringResource(R.string.manual_open), onClick = onShowManual)
         }
+    }
+}
+
+/** 工具列用的圖檔版按鈕，樣式與 [NavIconButton] 一致（動作型，無選取狀態）。 */
+@Composable
+private fun NavIconButton(iconRes: Int, contentDescription: String?, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(40.dp).clip(CircleShape)) {
+        Icon(painterResource(iconRes), contentDescription, tint = Text_LightGray, modifier = Modifier.size(20.dp))
     }
 }
 
@@ -382,6 +441,7 @@ fun DetailPanelContent(
     debugClickCount: Int,
     onDebugClick: () -> Unit,
     onShowTutorial: () -> Unit,
+    onOpenPanel: (DetailPanel) -> Unit,
     onDismiss: () -> Unit
 ) {
     val usiSettings by viewModel.usiSettings.collectAsState()
@@ -396,7 +456,7 @@ fun DetailPanelContent(
 
     Column(modifier = Modifier.fillMaxSize()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(text = when(panel) { DetailPanel.ERASER -> "Tail Button Action"; DetailPanel.SIGNAL -> "Tip Signal Adjustment"; DetailPanel.SETTINGS -> "Support & Settings"; DetailPanel.MAPPING -> { val btn = if (targetKeyCode in 1..3) "Top Button" else "Bottom Button"; val type = when(targetKeyCode % 3) { 1 -> "Single Click"; 2 -> "Double Click"; else -> "Triple Click" }; "$btn $type" }; else -> "" }, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Text_Black, modifier = Modifier.weight(1f))
+            Text(text = when(panel) { DetailPanel.ERASER -> "Tail Button Action"; DetailPanel.ERASER_APPS -> "Tail Eraser App Support"; DetailPanel.SIGNAL -> "Tip Signal Adjustment"; DetailPanel.SETTINGS -> "Support & Settings"; DetailPanel.MAPPING -> { val btn = if (targetKeyCode in 1..3) "Top Button" else "Bottom Button"; val type = when(targetKeyCode % 3) { 1 -> "Single Click"; 2 -> "Double Click"; else -> "Triple Click" }; "$btn $type" }; else -> "" }, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Text_Black, modifier = Modifier.weight(1f))
             IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, null) }
         }
         Spacer(modifier = Modifier.height(16.dp))
@@ -406,9 +466,19 @@ fun DetailPanelContent(
         when (panel) {
             DetailPanel.ERASER -> {
                 val isEraserOn = usiSettings[BleProtocol.Pencil.CMD_TAIL_USI_QUERY] ?: true
+              // 回報入口放在這一頁——有橡皮擦開關的專屬分頁，不放在相容性清單頁的最下面。
+              // 順序：開關 → 畫板 → 相容性摘要 → 回報。畫板是主要操作，擺上面；
+              // 相容性與回報是參考與選配，收到最下面。
+              // 展開後的表單比面板高，所以改為可捲動；DrawingTestBoard 的 weight(1f) 必須換成
+              // 固定高度——weight 不能用在 verticalScroll 的 Column 裡（見 v1.2.0 的教訓）。
+              Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 DetailItemCard { Row(verticalAlignment = Alignment.CenterVertically) { Column(modifier = Modifier.weight(1f)) { Text("Tail Eraser Sensor", fontWeight = FontWeight.Bold, fontSize = 15.sp); Text("Once enabled, flip the pen and hold the tail button to erase in supported apps.", fontSize = 12.sp, color = Text_LightGray) }; Switch(checked = isEraserOn, onCheckedChange = { viewModel.setUsiSwitch(BleProtocol.Pencil.CMD_TAIL_USI_SET, it) }, colors = SwitchDefaults.colors(checkedTrackColor = EiP_Orange)) } }
-                Spacer(modifier = Modifier.height(20.dp)); Box(modifier = Modifier.weight(1f)) { DrawingTestBoard() }
+                Spacer(modifier = Modifier.height(20.dp)); Box(modifier = Modifier.height(260.dp)) { DrawingTestBoard() }
+                Spacer(modifier = Modifier.height(20.dp)); EraserSupportSummaryCard { onOpenPanel(DetailPanel.ERASER_APPS) }
+                Spacer(modifier = Modifier.height(12.dp)); EraserReportCard()
+              }
             }
+            DetailPanel.ERASER_APPS -> { EraserAppSupportPanel() }
             DetailPanel.SIGNAL -> {
                 Row { Text("Signal Strength", fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)); Text("Level ${signalLevel + 1}", color = EiP_Orange, fontWeight = FontWeight.Bold) }
                 Slider(value = (signalLevel + 1).toFloat(), onValueChange = { viewModel.setSignalLevel(it.roundToInt()) }, valueRange = 1f..5f, steps = 3, colors = SliderDefaults.colors(thumbColor = EiP_Orange, activeTrackColor = EiP_Orange))
@@ -423,6 +493,13 @@ fun DetailPanelContent(
                 DetailItemCard(onClick = { onShowTutorial() }) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Tutorial", fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                        Icon(Icons.Default.KeyboardArrowRight, null, tint = Text_LightGray)
+                    }
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+                DetailItemCard(onClick = { onOpenPanel(DetailPanel.ERASER_APPS) }) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Tail Eraser App Support", fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))
                         Icon(Icons.Default.KeyboardArrowRight, null, tint = Text_LightGray)
                     }
                 }
@@ -508,6 +585,244 @@ fun DetailPanelContent(
 @Composable
 fun DetailItemCard(onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     Card(modifier = Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable { onClick() } else Modifier), colors = CardDefaults.cardColors(containerColor = Color(0xFFF2F2F7).copy(alpha = 0.7f)), shape = RoundedCornerShape(12.dp)) { Column(modifier = Modifier.padding(16.dp)) { content() } }
+}
+
+/**
+ * ERASER 面板裡的摘要：只顯示「目前這台平板」那一欄，4 列就放得下。
+ * 完整矩陣不內嵌——面板只有 320dp（直向）／480dp（橫向）寬，排不開 4 欄以上。
+ */
+@Composable
+fun EraserSupportSummaryCard(onClick: () -> Unit) {
+    val device = remember { EraserAppSupport.currentDevice() }
+    DetailItemCard(onClick = onClick) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Tail Eraser App Support", fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))
+            Icon(Icons.Default.KeyboardArrowRight, null, tint = Text_LightGray)
+        }
+        if (device == null) {
+            Text(
+                "No published compatibility results for this tablet. Tap to see supported tablets or report your result.",
+                fontSize = 12.sp, color = Text_LightGray, lineHeight = 17.sp
+            )
+        } else {
+            Text("On this ${device.name}", fontSize = 12.sp, color = Text_LightGray)
+            Spacer(modifier = Modifier.height(8.dp))
+            device.results.forEach { result ->
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 2.dp)) {
+                    Text(result.app, fontSize = 12.sp, color = Text_Black, modifier = Modifier.weight(1f))
+                    Text(
+                        result.status.label, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                        color = if (result.status == EraserAppSupport.Status.WORKS) EiP_Green else Text_LightGray
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 完整的 app × 平板表。目前這台排在最前面並標記出來。
+ *
+ * 全部 app 都不可用的機型折疊在下方，點開才顯示——那些機型是測過的，藏起來會讓
+ * 它們的使用者誤以為沒測過。若目前這台就在那組裡，預設展開。
+ */
+@Composable
+fun EraserAppSupportPanel() {
+    val current = remember { EraserAppSupport.currentDevice() }
+    val working = remember(current) {
+        val list = EraserAppSupport.workingDevices
+        if (current == null || current !in list) list else listOf(current) + list.filter { it !== current }
+    }
+    val unsupported = EraserAppSupport.unsupportedDevices
+    var showUnsupported by remember { mutableStateOf(current != null && current in unsupported) }
+
+    Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+        Text(
+            "Tail Eraser only works in apps that support USI erase. If an app is listed as not supported, that is the app \u2014 not your pencil.",
+            fontSize = 12.sp, color = Text_LightGray, lineHeight = 17.sp
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            "These are our own test results. Tablets we have not tested are not listed \u2014 if yours is missing, you can report your result below.",
+            fontSize = 12.sp, color = Text_LightGray, lineHeight = 17.sp
+        )
+        if (current == null) {
+            Spacer(modifier = Modifier.height(16.dp))
+            DetailItemCard {
+                Text(
+                    "This tablet is not in the list yet, so we have no results for it.",
+                    fontSize = 12.sp, color = Text_LightGray, lineHeight = 17.sp
+                )
+            }
+        }
+
+        working.forEach { device -> EraserDeviceCard(device, device === current) }
+
+        if (unsupported.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(24.dp))
+            DetailItemCard(onClick = { showUnsupported = !showUnsupported }) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Tested, eraser not working (${unsupported.size})", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        Text(
+                            "We tested these tablets and none of the apps above supported the tail eraser.",
+                            fontSize = 12.sp, color = Text_LightGray, lineHeight = 17.sp
+                        )
+                    }
+                    Icon(
+                        if (showUnsupported) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                        null, tint = Text_LightGray
+                    )
+                }
+            }
+            if (showUnsupported) unsupported.forEach { device -> EraserDeviceCard(device, device === current) }
+        }
+
+        Spacer(modifier = Modifier.height(32.dp))
+    }
+}
+
+/** 一台平板的四個 app 結果。 */
+@Composable
+private fun EraserDeviceCard(device: EraserAppSupport.Device, isCurrent: Boolean) {
+    Spacer(modifier = Modifier.height(24.dp))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(device.name, fontSize = 13.sp, color = Text_LightGray, modifier = Modifier.weight(1f))
+        if (isCurrent) Text("This tablet", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = EiP_Orange)
+    }
+    Spacer(modifier = Modifier.height(8.dp))
+    DetailItemCard {
+        device.results.forEachIndexed { index, result ->
+            if (index > 0) Spacer(modifier = Modifier.height(12.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(result.app, fontSize = 14.sp, color = Text_Black, modifier = Modifier.weight(1f))
+                Text(
+                    result.status.label, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                    color = if (result.status == EraserAppSupport.Status.WORKS) EiP_Green else Text_LightGray
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun EraserReportCard(
+    initialTabletModel: String = Build.MODEL.orEmpty(),
+    openDraft: ((String) -> Boolean)? = null
+) {
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    var tablet by rememberSaveable(initialTabletModel) { mutableStateOf(initialTabletModel) }
+    var app by rememberSaveable { mutableStateOf("") }
+    var resultName by rememberSaveable { mutableStateOf<String?>(null) }
+    var chooseResult by remember { mutableStateOf(false) }
+    var noMailApp by rememberSaveable { mutableStateOf(false) }
+    val result = EraserReport.Result.entries.firstOrNull { it.name == resultName }
+    // 這台是否已在相容性表上——決定能不能拿 5%
+    val alreadyListed = remember { EraserAppSupport.currentDevice() != null }
+    val draft = EraserReport.body(tablet, app, result)
+    DetailItemCard {
+        TextButton(
+            onClick = { expanded = !expanded; chooseResult = false },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Report this tablet", modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold)
+            Icon(if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, null)
+        }
+        if (expanded) {
+            OutlinedTextField(
+                value = tablet, onValueChange = { tablet = it; noMailApp = false },
+                label = { Text("Tablet model") }, modifier = Modifier.fillMaxWidth(), singleLine = true
+            )
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(
+                value = app, onValueChange = { app = it; noMailApp = false },
+                label = { Text("Note-taking app") }, modifier = Modifier.fillMaxWidth(), singleLine = true
+            )
+            Spacer(Modifier.height(8.dp))
+            Box {
+                OutlinedButton(onClick = { chooseResult = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text(result?.label ?: "Select eraser result", modifier = Modifier.weight(1f))
+                    Icon(Icons.Default.KeyboardArrowDown, null)
+                }
+                DropdownMenu(expanded = chooseResult, onDismissRequest = { chooseResult = false }) {
+                    EraserReport.Result.entries.forEach { choice ->
+                        DropdownMenuItem(text = { Text(choice.label) }, onClick = {
+                            resultName = choice.name
+                            chooseResult = false
+                            noMailApp = false
+                        })
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            // 獎勵條款：泰有 2026-12-04 指定——附真實測試影片的回報，我們以他來信的
+            // Email 聯繫，並提供當時訂單 5% 獎勵回饋。訂單在後續聯繫時查，App 不收
+            // 訂單號或個資、不自動發放、不碰訂單資料。
+            // 未定案：有效期、每人／每訂單上限、適用通路。條款沒說的不要寫進畫面。
+            // 獎勵只給「表上還沒有的型號」——已經列出的機型我們已有資料，不再發獎勵。
+            // 條件以 currentDevice() 判定：null 代表這台不在表上。清單型號由資料推導，
+            // 不寫死，表長大時文案自動跟著更新。
+            val listedNames = EraserAppSupport.devices.joinToString(", ") { it.name }
+            // 已列入的機型完全不提獎勵——對方沒問，講「你沒有」只是多餘的負面訊息。
+            // 表單照常可用，更正資料對我們有用。
+            if (!alreadyListed) {
+                Text(
+                    "Reward: 5% back on your order",
+                    fontSize = 12.sp, fontWeight = FontWeight.Bold, color = EiP_Orange
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "Only tablet models that are not on our list yet qualify. Anything other than " +
+                        listedNames + " counts.",
+                    fontSize = 12.sp, color = Text_Black, lineHeight = 17.sp
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "Attach a real video of your test. We'll reply to the email you send from and " +
+                        "arrange a 5% reward on the order you bought this with.",
+                    fontSize = 12.sp, color = Text_Black, lineHeight = 17.sp
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "Reports that the eraser works and reports that it does not both count — a positive review is not required. " +
+                        "Each report is reviewed by a person; nothing is issued automatically.",
+                    fontSize = 12.sp, color = Text_LightGray, lineHeight = 17.sp
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            Text(
+                "Opens an email draft. You review it, attach your video, and send it.",
+                fontSize = 12.sp, color = Text_LightGray
+            )
+            Button(
+                enabled = draft != null, modifier = Modifier.fillMaxWidth(),
+                onClick = {
+                    if (draft != null) {
+                        noMailApp = if (openDraft != null) {
+                            !openDraft(draft)
+                        } else {
+                            val address = "mailto:${EraserReport.RECIPIENT}?subject=" +
+                                Uri.encode(EraserReport.SUBJECT) + "&body=" + Uri.encode(draft)
+                            try {
+                                context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse(address)))
+                                false
+                            } catch (_: android.content.ActivityNotFoundException) {
+                                true
+                            }
+                        }
+                    }
+                }
+            ) { Text("Open email draft") }
+            if (noMailApp && draft != null) {
+                Text("No email app found. Email the report to ${EraserReport.RECIPIENT}.", fontSize = 12.sp)
+                TextButton(onClick = {
+                    clipboard.setText(AnnotatedString("To: ${EraserReport.RECIPIENT}\nSubject: ${EraserReport.SUBJECT}\n\n$draft"))
+                }) { Text("Copy email details") }
+            }
+        }
+    }
 }
 
 @Composable
