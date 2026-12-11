@@ -467,13 +467,15 @@ fun DetailPanelContent(
             DetailPanel.ERASER -> {
                 val isEraserOn = usiSettings[BleProtocol.Pencil.CMD_TAIL_USI_QUERY] ?: true
               // 回報入口放在這一頁——有橡皮擦開關的專屬分頁，不放在相容性清單頁的最下面。
+              // 順序：開關 → 畫板 → 相容性摘要 → 回報。畫板是主要操作，擺上面；
+              // 相容性與回報是參考與選配，收到最下面。
               // 展開後的表單比面板高，所以改為可捲動；DrawingTestBoard 的 weight(1f) 必須換成
               // 固定高度——weight 不能用在 verticalScroll 的 Column 裡（見 v1.2.0 的教訓）。
               Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 DetailItemCard { Row(verticalAlignment = Alignment.CenterVertically) { Column(modifier = Modifier.weight(1f)) { Text("Tail Eraser Sensor", fontWeight = FontWeight.Bold, fontSize = 15.sp); Text("Once enabled, flip the pen and hold the tail button to erase in supported apps.", fontSize = 12.sp, color = Text_LightGray) }; Switch(checked = isEraserOn, onCheckedChange = { viewModel.setUsiSwitch(BleProtocol.Pencil.CMD_TAIL_USI_SET, it) }, colors = SwitchDefaults.colors(checkedTrackColor = EiP_Orange)) } }
-                Spacer(modifier = Modifier.height(12.dp)); EraserSupportSummaryCard { onOpenPanel(DetailPanel.ERASER_APPS) }
-                Spacer(modifier = Modifier.height(12.dp)); EraserReportCard()
                 Spacer(modifier = Modifier.height(20.dp)); Box(modifier = Modifier.height(260.dp)) { DrawingTestBoard() }
+                Spacer(modifier = Modifier.height(20.dp)); EraserSupportSummaryCard { onOpenPanel(DetailPanel.ERASER_APPS) }
+                Spacer(modifier = Modifier.height(12.dp)); EraserReportCard()
               }
             }
             DetailPanel.ERASER_APPS -> { EraserAppSupportPanel() }
@@ -717,6 +719,8 @@ internal fun EraserReportCard(
     var chooseResult by remember { mutableStateOf(false) }
     var noMailApp by rememberSaveable { mutableStateOf(false) }
     val result = EraserReport.Result.entries.firstOrNull { it.name == resultName }
+    // 這台是否已在相容性表上——決定能不能拿 5%
+    val alreadyListed = remember { EraserAppSupport.currentDevice() != null }
     val draft = EraserReport.body(tablet, app, result)
     DetailItemCard {
         TextButton(
@@ -757,22 +761,45 @@ internal fun EraserReportCard(
             // Email 聯繫，並提供當時訂單 5% 獎勵回饋。訂單在後續聯繫時查，App 不收
             // 訂單號或個資、不自動發放、不碰訂單資料。
             // 未定案：有效期、每人／每訂單上限、適用通路。條款沒說的不要寫進畫面。
-            Text(
-                "Reward: 5% back on your order",
-                fontSize = 12.sp, fontWeight = FontWeight.Bold, color = EiP_Orange
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                "Attach a real video of your test. We'll reply to the email you send from and " +
-                    "arrange a 5% reward on the order you bought this with.",
-                fontSize = 12.sp, color = Text_Black, lineHeight = 17.sp
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                "Reports that the eraser works and reports that it does not both count — a positive review is not required. " +
-                    "Each report is reviewed by a person; nothing is issued automatically.",
-                fontSize = 12.sp, color = Text_LightGray, lineHeight = 17.sp
-            )
+            // 獎勵只給「表上還沒有的型號」——已經列出的機型我們已有資料，不再發獎勵。
+            // 條件以 currentDevice() 判定：null 代表這台不在表上。清單型號由資料推導，
+            // 不寫死，表長大時文案自動跟著更新。
+            val listedNames = EraserAppSupport.devices.joinToString(", ") { it.name }
+            if (alreadyListed) {
+                Text(
+                    "This tablet is already on our list",
+                    fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Text_Black
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "We already have results for it, so this report is not eligible for the reward. " +
+                        "You're still welcome to send it — corrections are useful.",
+                    fontSize = 12.sp, color = Text_LightGray, lineHeight = 17.sp
+                )
+            } else {
+                Text(
+                    "Reward: 5% back on your order",
+                    fontSize = 12.sp, fontWeight = FontWeight.Bold, color = EiP_Orange
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "Only tablet models that are not on our list yet qualify. Anything other than " +
+                        listedNames + " counts.",
+                    fontSize = 12.sp, color = Text_Black, lineHeight = 17.sp
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "Attach a real video of your test. We'll reply to the email you send from and " +
+                        "arrange a 5% reward on the order you bought this with.",
+                    fontSize = 12.sp, color = Text_Black, lineHeight = 17.sp
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "Reports that the eraser works and reports that it does not both count — a positive review is not required. " +
+                        "Each report is reviewed by a person; nothing is issued automatically.",
+                    fontSize = 12.sp, color = Text_LightGray, lineHeight = 17.sp
+                )
+            }
             Spacer(Modifier.height(12.dp))
             Text(
                 "Opens an email draft. You review it, attach your video, and send it.",
