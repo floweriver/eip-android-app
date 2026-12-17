@@ -1,6 +1,9 @@
-// v1.2.0 | 2026-11-27 | 重設與無舊設定時套用各系統預設鍵；可一鍵改掉屬於別的系統的鍵
+// v1.3.0 | 2026-12-16 | L-010：寫入設定的回聲不再改變「啟用中」
 //
 // changelog:
+//   v1.3.0 | 2026-12-16 | 寫入某台裝置後，該裝置在時限內回來的 Cmd 0x01~0x03 視為「寫入確認」，
+//                         只更新設定；超過時限或別台裝置的回報才當成鍵盤端切換，更新 activeMode。
+//                         之前兩種回覆格式相同、一律改 activeMode，造成「啟用中」跳到正在編輯的裝置。
 //   v1.2.0 | 2026-11-27 | resetKeys 與 restoredKeyCodes 改用 FlipFunctionCatalog.defaultKeyCodes
 //                         （複製／貼上／全選），不再清成三顆全空。新增 replaceForeignKeys，
 //                         只把功能碼屬於別的系統的鍵換成預設功能並寫入鍵盤。
@@ -76,7 +79,8 @@ class FlipKeyboardController(
     private val send: (ByteArray) -> Boolean,
     private val queryTimeoutMs: Long = 3000L,
     private val currentModeTimeoutMs: Long = 1500L,
-    private val autoSendDelayMs: Long = 350L
+    private val autoSendDelayMs: Long = 350L,
+    private val echoTimeoutMs: Long = 2000L
 ) {
     private val _state = MutableStateFlow(FlipUiState())
     val state = _state.asStateFlow()
@@ -102,6 +106,13 @@ class FlipKeyboardController(
     // 有工作在等的期間，較早那次送出的回聲不可寫回畫面，否則會蓋掉使用者剛改的內容。
     private val pendingSends = mutableMapOf<Int, Job>()
 
+    // 各裝置「已送出、還沒收到回聲」的寫入筆數，與清除用的逾時工作，key 為裝置索引。
+    // 寫入後鍵盤會原樣回傳一則同裝置的 Cmd 0x01~0x03，格式和鍵盤端切換裝置的主動上報一模一樣。
+    // 若不記住「這台正在等回聲」，寫入裝置 2 的設定就會被當成鍵盤切到裝置 2，「啟用中」跟著跳。
+    // 回聲遲遲不來時（鍵盤沒回、封包掉了）由逾時歸零，之後同裝置的回報才又算成切換。
+    private val awaitingEchoes = mutableMapOf<Int, Int>()
+    private val echoTimeoutJobs = mutableMapOf<Int, Job>()
+
     // --- 連線事件 ---
 
     /** 通知已開啟、可以收發。讀回鍵盤現況，讓畫面反映實際設定與當前裝置。 */
@@ -120,6 +131,9 @@ class FlipKeyboardController(
         keyDrafts.clear()
         pendingSends.values.forEach { it.cancel() }
         pendingSends.clear()
+        awaitingEchoes.clear()
+        echoTimeoutJobs.values.forEach { it.cancel() }
+        echoTimeoutJobs.clear()
         _state.value = FlipUiState(
             status = FlipStatus(FlipStatus.Kind.WARNING, FlipStatus.Message.DISCONNECTED)
         )
@@ -239,10 +253,42 @@ class FlipKeyboardController(
     fun sendMode(mode: FlipMode) {
         val config = _state.value.modes[mode.index]
         val ok = send(FlipProtocol.modeCommand(mode, config.system, config.keyCodes))
+        if (ok) expectEcho(mode.index)
         setStatus(
             if (ok) FlipStatus(FlipStatus.Kind.SUCCESS, FlipStatus.Message.SENT, mode = mode)
             else FlipStatus(FlipStatus.Kind.WARNING, FlipStatus.Message.SEND_FAILED)
         )
+    }
+
+    /** 記下這台裝置有一筆寫入在等回聲；時限內沒等到就歸零，不讓舊紀錄吃掉日後真正的切換上報。 */
+    private fun expectEcho(index: Int) {
+        awaitingEchoes[index] = (awaitingEchoes[index] ?: 0) + 1
+        echoTimeoutJobs.remove(index)?.cancel()
+        lateinit var job: Job
+        job = scope.launch {
+            delay(echoTimeoutMs)
+            onEchoTimeout(index, job)
+        }
+        echoTimeoutJobs[index] = job
+    }
+
+    @Synchronized
+    private fun onEchoTimeout(index: Int, job: Job) {
+        if (echoTimeoutJobs[index] !== job) return
+        echoTimeoutJobs.remove(index)
+        awaitingEchoes.remove(index)
+    }
+
+    /** 收到某台裝置的回報時判定它是不是寫入回聲；是的話消掉一筆等待。 */
+    private fun consumeEcho(index: Int): Boolean {
+        val waiting = awaitingEchoes[index] ?: return false
+        if (waiting <= 1) {
+            awaitingEchoes.remove(index)
+            echoTimeoutJobs.remove(index)?.cancel()
+        } else {
+            awaitingEchoes[index] = waiting - 1
+        }
+        return true
     }
 
     /** 把目前的休眠時間寫進鍵盤（放開滑桿時呼叫）。 */
@@ -347,12 +393,16 @@ class FlipKeyboardController(
             return
         }
 
-        // 非查詢期間收到 Cmd 0x01~0x03：設定應答（原樣回傳表示已寫入 flash），
-        // 或鍵盤端切換裝置後的主動上報——兩者格式相同，一併更新。
+        // 非查詢期間收到 Cmd 0x01~0x03，兩種來源格式相同：
+        //  1. 設定應答（原樣回傳表示已寫入 flash）——只更新設定，「啟用中」不動；
+        //     鍵盤實際作用的裝置沒變，App 只是替另一台改了設定。
+        //  2. 鍵盤端按 F10~F12 切換裝置後的主動上報——這才是「啟用中」改變。
+        // 靠「這台是否有寫入在等回聲」區分，見 awaitingEchoes。
+        val isEcho = consumeEcho(mode.index)
         apply(reply, mode)
         _state.update {
             it.copy(
-                activeMode = mode,
+                activeMode = if (isEcho) it.activeMode else mode,
                 status = FlipStatus(FlipStatus.Kind.SUCCESS, FlipStatus.Message.APPLIED, mode = mode)
             )
         }

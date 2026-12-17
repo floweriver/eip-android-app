@@ -1,6 +1,13 @@
-// v1.0.0 | 2026-11-27 | 初版：eiP Flip Keyboard（KL122）首次使用教學
+// v1.2.3 | 2026-12-17 | L-011 橫向文字距卡片上緣約 4 公分、直向距圖片約 0.8 公分；L-012 翻頁預先組成相鄰頁、圖片背景解碼
 //
 // changelog:
+//   v1.2.3 | 2026-12-17 | L-011：直向文字距圖片區改為約 0.8 公分。
+//   v1.2.2 | 2026-12-17 | L-011：橫向文字距卡片上緣約 4 公分；直向文字距圖片區約 2 公分。
+//   v1.2.1 | 2026-12-17 | L-011：橫向文字上邊距加大到約 2 公分（與 iOS 版一致）。
+//   v1.2.0 | 2026-12-16 | L-011：橫向文字欄改為靠上、固定上邊距，五頁標題與內文起點一致，
+//                         不再因行數多寡整塊上下跳動（直向原本就靠上，未動）。
+//                         L-012：HorizontalPager 預先組成左右各一頁；五張教學圖在顯示教學時
+//                         先於背景執行緒解碼並快取，不再於手指開始滑動那一幀在主執行緒解碼。
 //   v1.1.0 | 2026-12-07 | 教學圖改用設計定稿（1000×800 單一構圖，直橫共用一張），移除 -land 橫向變體。
 //   v1.0.1 | 2026-12-04 | 第 1 頁改為數字 1～5 編號；第 5 點文案改為「充電線在鍵盤背面，將線接在裝置上也能直接使用鍵盤」。
 //   v1.0.0 | 2026-11-27 | 自 iOS 版 FlipTutorialManager / FlipTutorialView 移植。
@@ -11,6 +18,7 @@ package com.example.eip.ui
 
 import android.content.Context
 import android.content.res.Configuration
+import android.graphics.BitmapFactory
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -36,17 +44,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.eip.device.R
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 // --- 「只跳一次」的持久化旗標（與觸控筆教學分開記，兩種產品各看一次）---
 private const val KEY_HAS_SEEN_FLIP_TUTORIAL = "has_seen_flip_tutorial"
@@ -66,6 +77,15 @@ private const val FLIP_TUTORIAL_PAGES = 5
 private val TutorialOrange = Color(0xFFF5A623)
 private val TutorialImageBg = Color(0xFFF5F5F5)
 private val TutorialSubtitle = Color(0xFF8A8A8E)
+
+/**
+ * 文字區的固定上邊距。10～11 吋平板上 108dp 約 2 公分。
+ * 橫向：欄位本身 24dp 內距 + 192dp，合計 216dp ≈ 4 公分（距卡片上緣）。
+ * 直向：圖片下方欄位 16dp 內距 + 28dp，合計 44dp ≈ 0.8 公分（距圖片區下緣）。
+ * 五頁共用同一個值，標題起點才會一致。
+ */
+private val LANDSCAPE_TEXT_TOP_OFFSET = 192.dp
+private val PORTRAIT_TEXT_TOP_OFFSET = 28.dp
 
 private fun pageTitleRes(page: Int): Int = when (page) {
     0 -> R.string.flip_tutorial_page1_title
@@ -99,6 +119,7 @@ fun FlipTutorialOverlay(onFinish: () -> Unit) {
     val pagerState = rememberPagerState(pageCount = { FLIP_TUTORIAL_PAGES })
     val scope = rememberCoroutineScope()
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val images = rememberFlipTutorialImages()
 
     // 半透明遮罩，攔截點擊避免穿透到底下 UI。刻意不做「點背景關閉」——誤觸關掉反而要從頭找。
     Box(
@@ -115,7 +136,12 @@ fun FlipTutorialOverlay(onFinish: () -> Unit) {
                 .clip(RoundedCornerShape(28.dp))
                 .background(Color.White)
         ) {
-            HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
+            // 左右各預先組成一頁：翻頁時下一頁已經在那裡，不必在手指開始滑的那一幀才組成。
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier.fillMaxSize(),
+                beyondViewportPageCount = 1
+            ) { page ->
                 val controls: @Composable (fill: Boolean) -> Unit = { fill ->
                     FlipTutorialControls(
                         page = page,
@@ -128,7 +154,7 @@ fun FlipTutorialOverlay(onFinish: () -> Unit) {
                         }
                     )
                 }
-                if (isLandscape) FlipLandscapePage(page, controls) else FlipPortraitPage(page, controls)
+                if (isLandscape) FlipLandscapePage(page, images, controls) else FlipPortraitPage(page, images, controls)
             }
 
             // 每一頁右上角都能關閉。
@@ -153,9 +179,9 @@ fun FlipTutorialOverlay(onFinish: () -> Unit) {
     }
 }
 
-/** 直向：圖片在上（約 55% 高）、文案在下，指示點與按鈕收底部。 */
+/** 直向：圖片在上（約 55% 高）、文案在下（距圖片區約 0.8 公分），指示點與按鈕收底部。 */
 @Composable
-private fun FlipPortraitPage(page: Int, controls: @Composable (fill: Boolean) -> Unit) {
+private fun FlipPortraitPage(page: Int, images: Map<Int, ImageBitmap>, controls: @Composable (fill: Boolean) -> Unit) {
     Column(modifier = Modifier.fillMaxSize()) {
         Box(
             modifier = Modifier
@@ -164,7 +190,7 @@ private fun FlipPortraitPage(page: Int, controls: @Composable (fill: Boolean) ->
                 .background(TutorialImageBg),
             contentAlignment = Alignment.Center
         ) {
-            FlipTutorialImage(page, modifier = Modifier.fillMaxSize().padding(12.dp))
+            FlipTutorialImage(page, images, modifier = Modifier.fillMaxSize().padding(12.dp))
         }
         Column(
             modifier = Modifier
@@ -174,7 +200,11 @@ private fun FlipPortraitPage(page: Int, controls: @Composable (fill: Boolean) ->
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Column(
-                modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(top = PORTRAIT_TEXT_TOP_OFFSET),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 FlipTutorialText(page)
@@ -187,9 +217,13 @@ private fun FlipPortraitPage(page: Int, controls: @Composable (fill: Boolean) ->
     }
 }
 
-/** 橫向：文案在左（垂直置中）、圖片在右填滿。 */
+/**
+ * 橫向：文案在左、圖片在右填滿。
+ * 文字欄靠上、固定上邊距，五頁的標題與內文都從同一個高度開始；
+ * 之前整塊垂直置中，行數多的頁整塊往上移，翻頁時標題跳來跳去（L-011）。
+ */
 @Composable
-private fun FlipLandscapePage(page: Int, controls: @Composable (fill: Boolean) -> Unit) {
+private fun FlipLandscapePage(page: Int, images: Map<Int, ImageBitmap>, controls: @Composable (fill: Boolean) -> Unit) {
     Row(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
@@ -199,8 +233,12 @@ private fun FlipLandscapePage(page: Int, controls: @Composable (fill: Boolean) -
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Column(
-                modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.Center,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(top = LANDSCAPE_TEXT_TOP_OFFSET),
+                verticalArrangement = Arrangement.Top,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 FlipTutorialText(page)
@@ -214,7 +252,7 @@ private fun FlipLandscapePage(page: Int, controls: @Composable (fill: Boolean) -
             modifier = Modifier.weight(1f).fillMaxHeight().background(TutorialImageBg),
             contentAlignment = Alignment.Center
         ) {
-            FlipTutorialImage(page, modifier = Modifier.fillMaxSize().padding(12.dp))
+            FlipTutorialImage(page, images, modifier = Modifier.fillMaxSize().padding(12.dp))
         }
     }
 }
@@ -315,15 +353,38 @@ private fun FlipTutorialControls(page: Int, fill: Boolean, onSkip: () -> Unit, o
     }
 }
 
-/** 教學圖；該頁圖片尚未放進專案時顯示淺灰佔位，不顯示錯誤文字。 */
+/**
+ * 五張教學圖的解碼結果，key 為頁碼（0 起）。
+ *
+ * 教學一顯示就依序在背景執行緒解碼五張並留在記憶體（1000×800 × 5 ≈ 16 MB），
+ * 翻頁時直接畫已解好的點陣圖。之前用 painterResource 在該頁第一次組成時於主執行緒解碼，
+ * 正好落在滑動動畫的第一幀，而滑走的頁被丟掉、滑回來又解一次（L-012）。
+ * 語言切換時圖片資源夾不同（drawable-zh-rTW-nodpi 等），以語言為 key 重新解碼。
+ */
 @Composable
-private fun FlipTutorialImage(page: Int, modifier: Modifier = Modifier) {
+private fun rememberFlipTutorialImages(): Map<Int, ImageBitmap> {
     val context = LocalContext.current
-    val name = pageImageName(page)
-    val resId = remember(name) { context.resources.getIdentifier(name, "drawable", context.packageName) }
-    if (resId != 0) {
+    val localeKey = LocalConfiguration.current.locales.toLanguageTags()
+    val images = remember(localeKey) { mutableStateMapOf<Int, ImageBitmap>() }
+    LaunchedEffect(localeKey) {
+        val resources = context.resources
+        for (page in 0 until FLIP_TUTORIAL_PAGES) {
+            val resId = resources.getIdentifier(pageImageName(page), "drawable", context.packageName)
+            if (resId == 0) continue
+            val bitmap = withContext(Dispatchers.IO) { BitmapFactory.decodeResource(resources, resId) } ?: continue
+            images[page] = bitmap.asImageBitmap()
+        }
+    }
+    return images
+}
+
+/** 教學圖；尚未解碼完成或該頁圖片不存在時顯示淺灰佔位，不顯示錯誤文字。 */
+@Composable
+private fun FlipTutorialImage(page: Int, images: Map<Int, ImageBitmap>, modifier: Modifier = Modifier) {
+    val bitmap = images[page]
+    if (bitmap != null) {
         Image(
-            painter = painterResource(id = resId),
+            bitmap = bitmap,
             contentDescription = null,
             modifier = modifier,
             contentScale = ContentScale.Fit

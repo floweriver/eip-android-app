@@ -22,10 +22,11 @@ class FlipKeyboardControllerTest {
     private fun controller(
         queryTimeoutMs: Long = 60_000L,
         currentModeTimeoutMs: Long = 60_000L,
-        autoSendDelayMs: Long = 0L
+        autoSendDelayMs: Long = 0L,
+        echoTimeoutMs: Long = 60_000L
     ) = FlipKeyboardController(
         scope, { synchronized(sent) { sent.add(it) }; sendSucceeds },
-        queryTimeoutMs, currentModeTimeoutMs, autoSendDelayMs
+        queryTimeoutMs, currentModeTimeoutMs, autoSendDelayMs, echoTimeoutMs
     )
 
     @After
@@ -148,6 +149,59 @@ class FlipKeyboardControllerTest {
         c.onDataReceived(reply(0x03, 0x03, 0x89, 0x8E, 0x8B, 0x00))
         assertEquals(c.state.value.modes[2], c.state.value.sentModes[2])
         assertEquals(FlipStatus.Message.APPLIED, c.state.value.status.message)
+        // L-010：寫入裝置3 的回聲不是鍵盤切換，「啟用中」仍是查詢讀到的裝置2
+        assertEquals(FlipMode.DEVICE_2, c.state.value.activeMode)
+    }
+
+    @Test
+    fun echo_ofAWriteDoesNotChangeActiveMode_butKeyboardSwitchDoes() {
+        val c = controller()
+        c.onReady()
+        c.answerQuery()
+        assertEquals(FlipMode.DEVICE_2, c.state.value.activeMode)
+
+        // 在 App 裡替裝置1 換系統並改一顆鍵：兩筆寫入、兩則回聲，啟用中都不該動
+        c.setSystem(FlipMode.DEVICE_1, FlipSystem.ANDROID)
+        c.setKeyCode(FlipMode.DEVICE_1, 0, 0x8C)
+        c.onDataReceived(reply(0x01, 0x03, 0x89, 0x8A, 0x8B, 0x00))
+        c.onDataReceived(reply(0x01, 0x03, 0x8C, 0x8A, 0x8B, 0x00))
+        assertEquals(FlipMode.DEVICE_2, c.state.value.activeMode)
+        assertEquals(listOf(0x8C, 0x8A, 0x8B), c.state.value.sentModes[0]?.keyCodes)
+
+        // 回聲都收完後，同一台再來一則（鍵盤端按 F10）才是真的切換
+        c.onDataReceived(reply(0x01, 0x03, 0x8C, 0x8A, 0x8B, 0x07))
+        assertEquals(FlipMode.DEVICE_1, c.state.value.activeMode)
+
+        // 別台裝置的主動上報一律視為切換
+        c.setKeyCode(FlipMode.DEVICE_1, 1, 0x8D)
+        c.onDataReceived(reply(0x03, 0x03, 0x89, 0x8A, 0x8B, 0x07))
+        assertEquals(FlipMode.DEVICE_3, c.state.value.activeMode)
+    }
+
+    @Test
+    fun echo_expectationExpiresWhenKeyboardNeverEchoes() {
+        val c = controller(echoTimeoutMs = 30L)
+        c.onReady()
+        c.answerQuery()
+        c.setKeyCode(FlipMode.DEVICE_1, 0, 0x16)
+        Thread.sleep(300)
+        // 回聲沒來、時限已過：之後同裝置的回報是鍵盤切換，不可被舊的等待吃掉
+        c.onDataReceived(reply(0x01, 0x01, 0x16, 0x18, 0x1A, 0x07))
+        assertEquals(FlipMode.DEVICE_1, c.state.value.activeMode)
+    }
+
+    @Test
+    fun echo_expectationIsClearedOnDisconnect() {
+        val c = controller()
+        c.onReady()
+        c.answerQuery()
+        c.setKeyCode(FlipMode.DEVICE_1, 0, 0x16)
+        c.onDisconnected()
+        c.onReady()
+        c.answerQuery()
+        // 新連線上第一則裝置1 的回報不是上一次連線那筆寫入的回聲
+        c.onDataReceived(reply(0x01, 0x01, 0x17, 0x18, 0x1A, 0x07))
+        assertEquals(FlipMode.DEVICE_1, c.state.value.activeMode)
     }
 
     @Test
