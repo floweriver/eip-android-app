@@ -1,6 +1,7 @@
-// v1.2.0 | 2026-12-16 | L-011 橫向文字起點固定；L-012 翻頁預先組成相鄰頁、圖片背景解碼
+// v1.2.1 | 2026-12-17 | L-011 橫向文字距卡片上緣約 2 公分；L-012 翻頁預先組成相鄰頁、圖片背景解碼
 //
 // changelog:
+//   v1.2.1 | 2026-12-17 | L-011：橫向文字上邊距加大到約 2 公分（與 iOS 版一致）。
 //   v1.2.0 | 2026-12-16 | L-011：橫向文字欄改為靠上、固定上邊距，五頁標題與內文起點一致，
 //                         不再因行數多寡整塊上下跳動（直向原本就靠上，未動）。
 //                         L-012：HorizontalPager 預先組成左右各一頁；五張教學圖在顯示教學時
@@ -75,8 +76,12 @@ private val TutorialOrange = Color(0xFFF5A623)
 private val TutorialImageBg = Color(0xFFF5F5F5)
 private val TutorialSubtitle = Color(0xFF8A8A8E)
 
-/** 橫向文字欄的固定上邊距（在欄位本身 24dp 內距之外）。五頁共用，標題起點才會一致。 */
-private val LANDSCAPE_TEXT_TOP_OFFSET = 40.dp
+/**
+ * 橫向文字欄的固定上邊距（在欄位本身 24dp 內距之外），合計 108dp；
+ * 在 10～11 吋平板上約 2 公分，與 iOS 版橫向文字區距卡片上緣 100pt（約 1.9 公分）一致。
+ * 五頁共用，標題起點才會一致。
+ */
+private val LANDSCAPE_TEXT_TOP_OFFSET = 84.dp
 
 private fun pageTitleRes(page: Int): Int = when (page) {
     0 -> R.string.flip_tutorial_page1_title
