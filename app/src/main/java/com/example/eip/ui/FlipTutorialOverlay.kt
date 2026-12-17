@@ -1,6 +1,7 @@
-// v1.2.1 | 2026-12-17 | L-011 橫向文字距卡片上緣約 2 公分；L-012 翻頁預先組成相鄰頁、圖片背景解碼
+// v1.2.2 | 2026-12-17 | L-011 橫向文字距卡片上緣約 4 公分、直向距圖片約 2 公分；L-012 翻頁預先組成相鄰頁、圖片背景解碼
 //
 // changelog:
+//   v1.2.2 | 2026-12-17 | L-011：橫向文字距卡片上緣約 4 公分；直向文字距圖片區約 2 公分。
 //   v1.2.1 | 2026-12-17 | L-011：橫向文字上邊距加大到約 2 公分（與 iOS 版一致）。
 //   v1.2.0 | 2026-12-16 | L-011：橫向文字欄改為靠上、固定上邊距，五頁標題與內文起點一致，
 //                         不再因行數多寡整塊上下跳動（直向原本就靠上，未動）。
@@ -77,11 +78,13 @@ private val TutorialImageBg = Color(0xFFF5F5F5)
 private val TutorialSubtitle = Color(0xFF8A8A8E)
 
 /**
- * 橫向文字欄的固定上邊距（在欄位本身 24dp 內距之外），合計 108dp；
- * 在 10～11 吋平板上約 2 公分，與 iOS 版橫向文字區距卡片上緣 100pt（約 1.9 公分）一致。
- * 五頁共用，標題起點才會一致。
+ * 文字區的固定上邊距。10～11 吋平板上 108dp 約 2 公分。
+ * 橫向：欄位本身 24dp 內距 + 192dp，合計 216dp ≈ 4 公分（距卡片上緣）。
+ * 直向：圖片下方欄位 16dp 內距 + 92dp，合計 108dp ≈ 2 公分（距圖片區下緣）。
+ * 五頁共用同一個值，標題起點才會一致。
  */
-private val LANDSCAPE_TEXT_TOP_OFFSET = 84.dp
+private val LANDSCAPE_TEXT_TOP_OFFSET = 192.dp
+private val PORTRAIT_TEXT_TOP_OFFSET = 92.dp
 
 private fun pageTitleRes(page: Int): Int = when (page) {
     0 -> R.string.flip_tutorial_page1_title
@@ -175,7 +178,7 @@ fun FlipTutorialOverlay(onFinish: () -> Unit) {
     }
 }
 
-/** 直向：圖片在上（約 55% 高）、文案在下，指示點與按鈕收底部。 */
+/** 直向：圖片在上（約 55% 高）、文案在下（距圖片區約 2 公分），指示點與按鈕收底部。 */
 @Composable
 private fun FlipPortraitPage(page: Int, images: Map<Int, ImageBitmap>, controls: @Composable (fill: Boolean) -> Unit) {
     Column(modifier = Modifier.fillMaxSize()) {
@@ -196,7 +199,11 @@ private fun FlipPortraitPage(page: Int, images: Map<Int, ImageBitmap>, controls:
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Column(
-                modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(top = PORTRAIT_TEXT_TOP_OFFSET),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 FlipTutorialText(page)
